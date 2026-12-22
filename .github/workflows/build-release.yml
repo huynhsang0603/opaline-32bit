@@ -21,10 +21,12 @@ jobs:
         run: |
           mkdir -p swift-libs-12.5 tmp_xcode
           if [ -n "$XCODE_XIP_URL" ]; then
-            ipsw extract --remote "$XCODE_XIP_URL" --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+            ipsw extract --remote "$XCODE_XIP_URL" --regex "Toolchains/XcodeDefault\.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
           else
-            # Cú pháp chuẩn của ipsw download dev: dùng --more để tìm trong mục More Downloads của Apple
-            ipsw download dev --more --pattern "Xcode_12.5.1.xip" --extract --extract-pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+            # In nhanh help để kiểm tra nếu cần, sau đó tải bằng --more và --regex
+            ipsw download dev --help
+            ipsw download dev --more --regex "Xcode_12\.5\.1\.xip" --extract --extract-regex "Toolchains/XcodeDefault\.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
           fi
           find ./tmp_xcode -name "libswift*.dylib" -exec cp {} ./swift-libs-12.5/ \;
           ls -la swift-libs-12.5/
+
