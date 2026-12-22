@@ -16,25 +16,18 @@ jobs:
 
       - name: Install Linux dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake automake autoconf libtool pkg-config \
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake automake autoconf libtool pkg-config \
             clang lld llvm libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
             liblzma-dev uuid-dev python3-pil fakeroot dpkg git curl xz-utils
 
-      - name: Fetch Swift 5.6.1 Linux Toolchain
+      - name: Link pre-installed Swift 5.6.1 Toolchain
         run: |
-          cd /tmp
-          curl -fLO "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz"
-          tar zxf "swiftly-$(uname -m).tar.gz"
-          ./swiftly init -y --quiet-shell-followup --skip-install
-          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
-          hash -r
-          swiftly install 5.6.1
-          swiftly use 5.6.1
           mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
           ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
           swiftc --version
-
 
       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
@@ -76,9 +69,11 @@ jobs:
           chmod 0755 "$APP_PATH/Opaline"
           ldid -Sscripts/legacy/Opaline.entitlements "$APP_PATH/Opaline"
           ./scripts/legacy/make_deb.sh
+          mkdir -p "$GITHUB_WORKSPACE/out-deb"
+          cp "$OUT_DIR"/*.deb "$GITHUB_WORKSPACE/out-deb/"
 
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
         with:
           name: Opaline-32bit-armv7
-          path: /home/runner/legacy-ios9/out/*.deb
+          path: out-deb/*.deb
