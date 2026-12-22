@@ -22,8 +22,9 @@ jobs:
       - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
           cd /tmp
-          curl -fLO "https://swift.org(uname -m).tar.gz"
-          tar zxf "swiftly-$(uname -m).tar.gz"
+          ARCH=$(uname -m)
+          curl -fLO "https://swift.org{ARCH}.tar.gz"
+          tar zxf "swiftly-${ARCH}.tar.gz"
           ./swiftly init -y --quiet-shell-followup --skip-install
           . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
           hash -r
@@ -36,23 +37,27 @@ jobs:
       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
-          GH="https://github.com"
-          git clone --depth 1 "$GH/ProcursusTeam/ldid.git" /tmp/tools/ldid
+          
+          # 1. Build ldid
+          git clone --depth 1 https://github.com /tmp/tools/ldid
           make -C /tmp/tools/ldid -j$(nproc)
           install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
 
-          git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
+          # 2. Build cctools-port (linker & ar/strip cho armv7 iOS)
+          git clone --depth 1 https://github.com /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
           ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
           make -j$(nproc)
           make install
 
-      - name: Fetch iOS 14.5 SDK
+
+      - name: Fetch Full iOS 14.5 SDK (sparse-checkout)
         run: |
           SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
           mkdir -p "$SDK_DIR"
-          GH="https://github.com/xybp888/iOS-SDKs.git"
-          git clone --depth 1 "$GH/theos/sdks.git" /tmp/sdks
+          SDK_REPO="https://github.com/xybp888/iOS-SDKs.git"
+          git clone --depth 1 --filter=blob:none --sparse "$SDK_REPO" /tmp/sdks
+          cd /tmp/sdks && git sparse-checkout set iPhoneOS14.5.sdk
           cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
 
       - name: Compile Swift for armv7 (iOS 9.3+)
@@ -67,8 +72,14 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           export APP_PATH="$HOME/legacy-ios9/build/staging/Opaline.app"
+          export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           export OUT_DIR="$HOME/legacy-ios9/out"
           mkdir -p "$APP_PATH/Frameworks"
+
+          # Nhúng & ký giả lập toàn bộ libswift*.dylib (armv7) từ SDK vào app
+          cp -n "$SDK/usr/lib/swift/iphoneos/"libswift*.dylib "$APP_PATH/Frameworks/" || true
+          find "$APP_PATH/Frameworks" -name "*.dylib" -exec ldid -S {} \; || true
+
           cp "$HOME/legacy-ios9/build/Opaline" "$APP_PATH/Opaline"
           chmod 0755 "$APP_PATH/Opaline"
           ldid -Sscripts/legacy/Opaline.entitlements "$APP_PATH/Opaline"
