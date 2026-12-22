@@ -36,7 +36,7 @@ jobs:
 
         
       - name: Build Opaline for armv7 & arm64
-       run: |
+        run: |
           chmod +x scripts/legacy/*.sh
           SDK_PATH=$(find "$HOME/sdks" -maxdepth 2 -name "iPhoneOS*.sdk" -type d | head -n 1)
           echo "Using SDK at: $SDK_PATH"
