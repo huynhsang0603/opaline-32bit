@@ -37,15 +37,24 @@ jobs:
           rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
 
       - name: Build Opaline for armv7 & arm64
-        env:
-          SWIFTC: ${{ env.HOME }}/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc
-          SDK: ${{ env.HOME }}/sdks/iPhoneOS15.2.sdk
-          MODE: wmo
-          OPT: -Osize
         run: |
           chmod +x scripts/legacy/*.sh
-          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" bash ./scripts/legacy/build.sh
-          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" bash ./scripts/legacy/build.sh
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$HOME/sdks/iPhoneOS15.2.sdk" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="armv7-apple-ios9.3" \
+          BUILD="$HOME/build-armv7" \
+          bash ./scripts/legacy/build.sh
+
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$HOME/sdks/iPhoneOS15.2.sdk" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="arm64-apple-ios9.3" \
+          BUILD="$HOME/build-arm64" \
+          bash ./scripts/legacy/build.sh
+
 
       - name: Merge Universal Binary & Embed Swift Runtime
         run: |
