@@ -1,0 +1,118 @@
+name: Build Opaline Legacy (iOS 9/10 armv7 + arm64)
+
+on:
+  workflow_dispatch:
+ 
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      
+
+      
+      
+      - name: Install tools (ldid & dpkg)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew unlink openssl@1.1 || true
+          brew install --ignore-dependencies ldid dpkg || true
+          which ldid dpkg-deb tar xz
+          echo "/usr/local/bin" >> $GITHUB_PATH
+
+
+      - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
+        env:
+          GH_TOKEN: ${{ secrets.TOOLCHAIN_TOKEN }}
+        run: |
+          mkdir -p "$HOME/toolchain" "$HOME/sdks"
+          gh release download v13.2.1 \
+            --repo huynhsang0603/xcode-12 \
+            -p "*.tar.xz"
+          tar -xJf XcodeDefault-13.2.1-ios.tar.xz -C "$HOME/toolchain/"
+          tar -xJf iPhoneOS15.2.sdk.tar.xz -C "$HOME/sdks/"
+          rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
+
+        
+      - name: Build Opaline for armv7 & arm64
+        run: |
+          chmod +x scripts/legacy/*.sh
+          ls -la "$HOME/sdks"
+          # Tìm thư mục SDK (kể cả symlink hoặc thư mục con)
+          SDK_PATH=$(find "$HOME/sdks" -maxdepth 3 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
+          echo "Using SDK at: $SDK_PATH"
+
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$SDK_PATH" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="armv7-apple-ios9.3" \
+          BUILD="$HOME/build-armv7" \
+          bash ./scripts/legacy/build.sh
+
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$SDK_PATH" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="arm64-apple-ios9.3" \
+          BUILD="$HOME/build-arm64" \
+          bash ./scripts/legacy/build.sh
+
+
+
+
+      - name: Merge Universal Binary & Embed Swift Runtime
+        run: |
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+          SWIFT_LIB="$HOME/toolchain/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+
+          lipo -create \
+            "$HOME/build-armv7/Opaline" \
+            "$HOME/build-arm64/Opaline" \
+            -output "$APP_DIR/Opaline"
+          lipo -info "$APP_DIR/Opaline"
+
+          if [ ! -f "$APP_DIR/Info.plist" ]; then
+            PLIST_SRC=$(find . -maxdepth 3 -name "Info.plist" | head -n 1)
+            [ -n "$PLIST_SRC" ] && cp "$PLIST_SRC" "$APP_DIR/Info.plist"
+          fi
+
+          mkdir -p "$APP_DIR/Frameworks"
+          for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
+            if [ -f "$SWIFT_LIB/$lib" ]; then
+              cp -f "$SWIFT_LIB/$lib" "$APP_DIR/Frameworks/"
+              ldid -S "$APP_DIR/Frameworks/$lib"
+            fi
+          done
+
+          ldid -S "$APP_DIR/Opaline"
+
+      - name: Package IPA & DEB
+        run: |
+          mkdir -p artifacts
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+
+          mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
+
+          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
+          cp -R "$APP_DIR" deb_pkg/Applications/
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)\nMaintainer: huynhsang0603\nAuthor: verback2308 & Opaline Legacy\nSection: Multimedia\n" > deb_pkg/DEBIAN/control
+          dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
+          ls -lh artifacts/
+
+      - name: Upload Artifacts (.ipa & .deb)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Opaline-iOS9-Universal-Build
+          path: artifacts/*
