@@ -1,27 +1,28 @@
+name: Build Opaline Legacy (iOS 9/10 armv7 + arm64)
 
-      - name: Build Opaline for armv7 & arm64
-        env:
-          SWIFTC: ${{ env.HOME }}/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc
-          SDK: ${{ env.HOME }}/sdks/iPhoneOS15.2.sdk
-          MODE: wmo
-          OPT: -Osize
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - legacy/ios9-integration
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install tools (ldid, xz, dpkg, bash, coreutils)
         run: |
-          chmod +x scripts/legacy/*.sh
-          # Gọi bash (bản 5.x mới cài qua brew) thay vì /bin/bash cũ của macOS
-          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" bash ./scripts/legacy/build.sh
-          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" bash ./scripts/legacy/build.sh
-
-
-       - name: Install tools (ldid, xz, dpkg, bash, coreutils)
-         run: |
           brew install ldid xz dpkg bash coreutils
-          # Đưa bộ lệnh GNU (bao gồm nproc và bash 5) lên đầu PATH
           echo "/opt/homebrew/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
           echo "/opt/homebrew/bin" >> $GITHUB_PATH
           echo "/usr/local/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
           echo "/usr/local/bin" >> $GITHUB_PATH
-
-
 
       - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
         env:
@@ -43,31 +44,25 @@
           OPT: -Osize
         run: |
           chmod +x scripts/legacy/*.sh
-          
-          # 1. Biên dịch bản 32-bit (armv7 - iOS 9.3+)
-          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" ./scripts/legacy/build.sh
-          
-          # 2. Biên dịch bản 64-bit (arm64 - iOS 9.3+)
-          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" ./scripts/legacy/build.sh
+          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" bash ./scripts/legacy/build.sh
+          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" bash ./scripts/legacy/build.sh
 
       - name: Merge Universal Binary & Embed Swift Runtime
         run: |
           APP_DIR="$HOME/build-armv7/staging/Opaline.app"
           SWIFT_LIB="$HOME/toolchain/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
 
-          # Gộp armv7 và arm64 thành 1 file thực thi chung
           lipo -create \
             "$HOME/build-armv7/Opaline" \
             "$HOME/build-arm64/Opaline" \
             -output "$APP_DIR/Opaline"
           lipo -info "$APP_DIR/Opaline"
 
-          # Copy Info.plist từ project (nếu staging chưa có)
-          if [ ! -f "$APP_DIR/Info.plist" ] && [ -f "Opaline/Info.plist" ]; then
-            cp "Opaline/Info.plist" "$APP_DIR/Info.plist"
+          if [ ! -f "$APP_DIR/Info.plist" ]; then
+            PLIST_SRC=$(find . -maxdepth 3 -name "Info.plist" | head -n 1)
+            [ -n "$PLIST_SRC" ] && cp "$PLIST_SRC" "$APP_DIR/Info.plist"
           fi
 
-          # Nhúng toàn bộ thư viện libswift*.dylib (chứa cả armv7 & arm64) vào Frameworks
           mkdir -p "$APP_DIR/Frameworks"
           for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
             if [ -f "$SWIFT_LIB/$lib" ]; then
@@ -76,7 +71,6 @@
             fi
           done
 
-          # Ký giả lập binary chính
           ldid -S "$APP_DIR/Opaline"
 
       - name: Package IPA & DEB
@@ -84,19 +78,13 @@
           mkdir -p artifacts
           APP_DIR="$HOME/build-armv7/staging/Opaline.app"
 
-          # 1. Đóng gói file .ipa (cài qua Sideloadly / TrollStore / AppSync)
           mkdir -p Payload
           cp -R "$APP_DIR" Payload/
           zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
 
-          # 2. Đóng gói file .deb (cài qua Cydia / Sileo vào /Applications)
-          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
-          cp -R "$APP_DIR" deb_pkg/Applications/
           mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
           cp -R "$APP_DIR" deb_pkg/Applications/
           printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)\nMaintainer: huynhsang0603\nAuthor: verback2308 & Opaline Legacy\nSection: Multimedia\n" > deb_pkg/DEBIAN/control
-          dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
- 
           dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
           ls -lh artifacts/
 
