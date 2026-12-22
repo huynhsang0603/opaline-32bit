@@ -17,17 +17,14 @@ jobs:
       
 
       
-      
-      - name: Install tools (ldid & dpkg)
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
+      - name: Install ldid (precompiled binary)
         run: |
-          brew unlink openssl@1.1 || true
-          brew install --ignore-dependencies ldid dpkg || true
-          which ldid dpkg-deb tar xz
-          echo "/usr/local/bin" >> $GITHUB_PATH
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com" -o "$HOME/bin/ldid"
+          chmod +x "$HOME/bin/ldid"
+          echo "$HOME/bin" >> $GITHUB_PATH
+          "$HOME/bin/ldid" 2>&1 | head -n 1 || true
+
 
 
       - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
@@ -98,17 +95,16 @@ jobs:
 
       - name: Package IPA & DEB
         run: |
-          mkdir -p artifacts
+          mkdir -p artifacts Payload deb_build/Applications
           APP_DIR="$HOME/build-armv7/staging/Opaline.app"
-
-          mkdir -p Payload
           cp -R "$APP_DIR" Payload/
           zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
-
-          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
-          cp -R "$APP_DIR" deb_pkg/Applications/
-          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)\nMaintainer: huynhsang0603\nAuthor: verback2308 & Opaline Legacy\nSection: Multimedia\n" > deb_pkg/DEBIAN/control
-          dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
+          cp -R "$APP_DIR" deb_build/Applications/
+          echo "2.0" > debian-binary
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > control
+          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control
+          COPYFILE_DISABLE=1 tar -czf data.tar.gz -C deb_build ./Applications
+          ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.gz
           ls -lh artifacts/
 
       - name: Upload Artifacts (.ipa & .deb)
