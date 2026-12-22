@@ -60,6 +60,30 @@ jobs:
           export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
+                - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         run: |
+          SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
+          SWIFT_IOS_DIR="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/iphoneos"
+          mkdir -p "$SDK_DIR" "$SWIFT_IOS_DIR" /tmp/swift-extract
+
+          RELEASE_TAG="v1.0-toolchain"
+          BASE_URL="https://github.com{{ github.repository }}/releases/download/${RELEASE_TAG}"
+
+          # 1. Tải và giải nén Full iPhoneOS14.5.sdk
+          curl -fL -H "Authorization: token $GH_TOKEN" "${BASE_URL}/iPhoneOS14.5.sdk.tar.xz" -o /tmp/sdk.tar.xz
+          tar -xJf /tmp/sdk.tar.xz -C "$SDK_DIR"
+
+          # 2. Tải và giải nén thư viện Swift armv7 (gồm cả *.swiftmodule và libswift*.dylib)
+          curl -fL -H "Authorization: token $GH_TOKEN" "${BASE_URL}/swift-libs-12.5.tar.xz" -o /tmp/swift-libs.tar.xz
+          tar -xJf /tmp/swift-libs.tar.xz -C /tmp/swift-extract
+          find /tmp/swift-extract -maxdepth 3 \( -name "*.swiftmodule" -o -name "*.dylib" \) -exec cp -r {} "$SWIFT_IOS_DIR/" \;
+
+          # Xóa file nhị phân .swiftmodule của Swift 5.4 để Swift 5.6.1 tự build từ .swiftinterface
+          find "$SWIFT_IOS_DIR" -name "armv7*.swiftmodule" -type f -delete
+          ls -la "$SWIFT_IOS_DIR"
+
 
       - name: Package Cydia .deb (armv7)
         run: |
