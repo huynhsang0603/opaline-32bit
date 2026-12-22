@@ -32,16 +32,14 @@ jobs:
       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
-          
-          # 1. Build ldid (Procursus fork hỗ trợ đầy đủ entitlements & SHA256)
-          git clone --depth 1 https://github.com /tmp/tools/ldid
+          GH="https://github.com"
+          git clone --depth 1 "$GH/ProcursusTeam/ldid.git" /tmp/tools/ldid
           make -C /tmp/tools/ldid -j$(nproc)
           install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
 
-          # 2. Build cctools-port (linker & ar/strip cho armv7 iOS)
-          git clone --depth 1 https://github.com /tmp/tools/cctools-port
+          git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 CC=clang CXX=clang++
+          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
           make -j$(nproc)
           make install
 
