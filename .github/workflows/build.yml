@@ -43,15 +43,26 @@ jobs:
         
       - name: Build Opaline for armv7 & arm64
         run: |
-          # Tạo lệnh nproc và stdbuf tương thích cho macOS
+          # 1. Tạo lệnh giả lập nproc, stdbuf và bash 5 cho macOS
           printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
           printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done\nexec "$@"\n' > "$HOME/bin/stdbuf"
           chmod +x "$HOME/bin/nproc" "$HOME/bin/stdbuf"
 
-          chmod +x scripts/legacy/*.sh
-          # Thêm -L để find tìm xuyên qua symlink iPhoneOS15.2.sdk
-          SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 3 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
+          # 2. Kiểm tra chính xác thư mục SDK thật sự nằm ở đâu
+          ls -la "$HOME/sdks"
+          SDK_PATH=$(find -L "$HOME" -maxdepth 4 -name "SDKSettings.plist" 2>/dev/null | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
+
+          # 3. Vá trực tiếp mapfile trong scripts/legacy/build.sh để chạy mượt trên Bash 3.2 của macOS
+          python3 -c '
+          with open("scripts/legacy/build.sh", "r") as f:
+              code = f.read()
+          code = code.replace("mapfile -t EXCLUDED <", "IFS=$\x27\\n\x27 read -r -d \x27\x27 -a EXCLUDED <")
+          with open("scripts/legacy/build.sh", "w") as f:
+              f.write(code)
+          '
+
+          chmod +x scripts/legacy/*.sh
 
           SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
           SDK="$SDK_PATH" \
@@ -68,6 +79,7 @@ jobs:
           TARGET="arm64-apple-ios9.3" \
           BUILD="$HOME/build-arm64" \
           bash ./scripts/legacy/build.sh
+
 
 
 
