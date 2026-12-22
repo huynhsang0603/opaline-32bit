@@ -63,7 +63,7 @@ jobs:
       - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-       run: |
+        run: |
           SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
           SWIFT_IOS_DIR="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/iphoneos"
           mkdir -p "$SDK_DIR" "$SWIFT_IOS_DIR" /tmp/swift-extract
