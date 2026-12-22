@@ -1,23 +1,27 @@
-name: Build Opaline Legacy (iOS 9/10 armv7 + arm64)
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - legacy/ios9-integration
+      - name: Build Opaline for armv7 & arm64
+        env:
+          SWIFTC: ${{ env.HOME }}/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc
+          SDK: ${{ env.HOME }}/sdks/iPhoneOS15.2.sdk
+          MODE: wmo
+          OPT: -Osize
+        run: |
+          chmod +x scripts/legacy/*.sh
+          # Gọi bash (bản 5.x mới cài qua brew) thay vì /bin/bash cũ của macOS
+          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" bash ./scripts/legacy/build.sh
+          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" bash ./scripts/legacy/build.sh
 
-permissions:
-  contents: write
 
-jobs:
-  build:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+       - name: Install tools (ldid, xz, dpkg, bash, coreutils)
+         run: |
+          brew install ldid xz dpkg bash coreutils
+          # Đưa bộ lệnh GNU (bao gồm nproc và bash 5) lên đầu PATH
+          echo "/opt/homebrew/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
+          echo "/opt/homebrew/bin" >> $GITHUB_PATH
+          echo "/usr/local/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
+          echo "/usr/local/bin" >> $GITHUB_PATH
 
-      - name: Install tools (ldid, xz, dpkg)
-        run: brew install ldid xz dpkg
+
 
       - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
         env:
