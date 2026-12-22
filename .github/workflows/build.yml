@@ -1,8 +1,7 @@
-name: Build Opaline 
+name: Build Opaline
 
 on:
   workflow_dispatch:
- 
 
 permissions:
   contents: write
@@ -14,9 +13,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      
-
-      
       - name: Install ldid (precompiled binary)
         run: |
           mkdir -p "$HOME/bin"
@@ -25,8 +21,6 @@ jobs:
           file "$HOME/bin/ldid"
           echo "$HOME/bin" >> $GITHUB_PATH
           "$HOME/bin/ldid" 2>&1 | head -n 1 || true
-
-
 
       - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
         env:
@@ -40,26 +34,30 @@ jobs:
           tar -xJf iPhoneOS15.2.sdk.tar.xz -C "$HOME/sdks/"
           rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
 
-        
       - name: Build Opaline for armv7 & arm64
         run: |
-          # 1. Tạo lệnh giả lập nproc, stdbuf và bash 5 cho macOS
           printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
           printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done\nexec "$@"\n' > "$HOME/bin/stdbuf"
           chmod +x "$HOME/bin/nproc" "$HOME/bin/stdbuf"
 
-          # 2. Kiểm tra chính xác thư mục SDK thật sự nằm ở đâu
           ls -la "$HOME/sdks"
-          SDK_PATH=$(find -L "$HOME" -maxdepth 4 -name "SDKSettings.plist" 2>/dev/null | head -n 1 | xargs dirname)
+          SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true)
+          if [ -z "$SDK_PATH" ] || [ ! -d "$SDK_PATH" ]; then
+            SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          fi
           echo "Using SDK at: $SDK_PATH"
 
-          # 3. Vá trực tiếp mapfile trong scripts/legacy/build.sh để chạy mượt trên Bash 3.2 của macOS
           python3 -c '
+          import re
           with open("scripts/legacy/build.sh", "r") as f:
-              code = f.read()
-          code = code.replace("mapfile -t EXCLUDED <", "IFS=$\x27\\n\x27 read -r -d \x27\x27 -a EXCLUDED <")
+              txt = f.read()
+          txt = re.sub(
+              r"mapfile -t (\w+) < <\(([^)]+)\)",
+              r"\1=(); while IFS= read -r line; do \1+=(\"$line\"); done < <(\2)",
+              txt
+          )
           with open("scripts/legacy/build.sh", "w") as f:
-              f.write(code)
+              f.write(txt)
           '
 
           chmod +x scripts/legacy/*.sh
@@ -79,11 +77,6 @@ jobs:
           TARGET="arm64-apple-ios9.3" \
           BUILD="$HOME/build-arm64" \
           bash ./scripts/legacy/build.sh
-
-
-
-
-
 
       - name: Merge Universal Binary & Embed Swift Runtime
         run: |
