@@ -38,11 +38,12 @@ jobs:
           chmod 0755 "$HOME/.local/bin/ldid"
           "$HOME/.local/bin/ldid" 2>&1 | head -n 2 || true
 
-          git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
+          git clone --depth 1 --branch 986-ld64-711 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
           ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
           make -j$(nproc)
           make install
+
 
       - name: Fetch iOS 14.5 SDK
         run: |
