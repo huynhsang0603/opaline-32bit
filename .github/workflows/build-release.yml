@@ -17,28 +17,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake automake autoconf libtool pkg-config \
             clang lld llvm libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
-            liblzma-dev uuid-dev python3-pil fakeroot dpkg git curl xz-utils
+            liblzma-dev uuid-dev libdispatch-dev libncurses5 python3-pil fakeroot dpkg git curl xz-utils
 
       - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
-          cd /tmp
-          ARCH=$(uname -m)
-          curl -fLO "https://swift.org{ARCH}.tar.gz"
-          tar zxf "swiftly-${ARCH}.tar.gz"
-          ./swiftly init -y --quiet-shell-followup --skip-install
-          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
-          hash -r
-          swiftly install 5.6.1
-          swiftly use 5.6.1
-          mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
-          ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
-          swiftc --version
+          mkdir -p "$HOME/legacy-ios9/toolchain/swift"
+          curl -fL "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" -o /tmp/tar zxf swiftly-$(uname -m).tar.gz
+          tar -xzf /tmp/tar zxf swiftly-$(uname -m).tar.gz -C "$HOME/legacy-ios9/toolchain/swift" --strip-components=1
+          "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" --version
 
       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
           
-          # 1. Build ldid
+          # 1. Build ldid (Procursus fork hỗ trợ đầy đủ entitlements & SHA256)
           git clone --depth 1 https://github.com /tmp/tools/ldid
           make -C /tmp/tools/ldid -j$(nproc)
           install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
@@ -46,10 +38,9 @@ jobs:
           # 2. Build cctools-port (linker & ar/strip cho armv7 iOS)
           git clone --depth 1 https://github.com /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
+          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 CC=clang CXX=clang++
           make -j$(nproc)
           make install
-
 
       - name: Fetch Full iOS 14.5 SDK (sparse-checkout)
         run: |
