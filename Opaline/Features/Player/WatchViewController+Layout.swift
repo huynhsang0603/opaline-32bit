@@ -488,6 +488,7 @@ extension WatchViewController {
         // taken between them is a phantom offset the size of the status bar —
         // it drops the sidebar and everything under the player until the next
         // pass takes it back.
+       
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
@@ -501,10 +502,15 @@ extension WatchViewController {
             CGPoint(x: 0, y: navBar.bounds.height),
             to: view
         ).y
+        #if LEGACY_IOS9
+        applyTopOffset(max(0, navBarBottom))
+        #else
         let safeTop = view.safeAreaInsets.top
             - additionalSafeAreaInsets.top
         applyTopOffset(max(0, navBarBottom - safeTop))
+        #endif
     }
+
 
     /// The landscape sidebar hangs off the same safe-area top as the player, so
     /// both take the push or the first related card slides under the nav bar.
