@@ -18,15 +18,15 @@ jobs:
           sudo apt-get install -y build-essential cmake automake autoconf libtool pkg-config \
             clang lld llvm libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
             liblzma-dev uuid-dev libdispatch-dev libncurses5 python3-pil fakeroot dpkg git curl xz-utils
-
       - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
-          cd /tmp
-          curl -fL "https://swift.org" -o swift.tar.gz
-          sudo tar -xzf swift.tar.gz -C /opt/
-          mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
-          ln -sf "/opt/swift-5.6.1-RELEASE-ubuntu22.04/usr/bin/swiftc" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
+          mkdir -p "$HOME/legacy-ios9/toolchain/swift"
+          HOST="download.swift.org"
+          FILE="swift-5.6.1-release/ubuntu2004/swift-5.6.1-RELEASE/swift-5.6.1-RELEASE-ubuntu20.04.tar.gz"
+          curl -fL "https://${HOST}/${FILE}" -o /tmp/swift.tar.gz
+          tar -xzf /tmp/swift.tar.gz -C "$HOME/legacy-ios9/toolchain/swift" --strip-components=1
           "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" --version
+
 
 
       - name: Build ldid & cctools-port (arm-apple-darwin11)
