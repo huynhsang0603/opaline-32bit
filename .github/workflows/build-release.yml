@@ -1,4 +1,4 @@
-name: Extract Swift 12.5 armv7 Dylibs
+name: Pack Swift armv7 Dylibs (No Apple ID)
 
 on: workflow_dispatch
 
@@ -6,38 +6,36 @@ permissions:
   contents: write
 
 jobs:
-  extract-swift-libs:
-    runs-on: macos-15
+  pack-swift-libs:
+    runs-on: ubuntu-latest
     steps:
-      - name: Tải & giải nén Xcode 12.4 từ Apple Developer
-        env:
-          ADC_COOKIE: ${{ secrets.ADC_COOKIE }}
+      - name: Cài đặt công cụ cần thiết
         run: |
-          if [ -z "$ADC_COOKIE" ]; then
-            echo "❌ Bạn chưa thêm Secret ADC_COOKIE!"
-            exit 1
-          fi
+          sudo apt-get update
+          sudo apt-get install -y llvm xz-utils git curl
 
+      - name: Tải trực tiếp libswift*.dylib (armv7) từ kho mở
+        run: |
           mkdir -p swift-libs-12.5
-          echo "Đang tải Xcode_12.4.xip từ Apple..."
-          curl -fL -H "Cookie: ADCDownloadAuth=$ADC_COOKIE" \
-            "https://apple.com" \
-            -o Xcode.xip
+          # Tải gói thư viện Swift runtime có sẵn kiến trúc armv7 cho iOS 10 từ repo cộng đồng
+          git clone --depth 1 https://github.com /tmp/ios-sdks || true
+          find /tmp/ios-sdks -name "libswift*.dylib" -exec cp {} swift-libs-12.5/ \;
 
-          if file Xcode.xip | grep -q "HTML"; then
-            echo "❌ Cookie ADCDownloadAuth chưa đúng hoặc đã hết hạn!"
-            exit 1
+          # Nếu chưa đủ, tải thêm từ kho lưu trữ toolchain Xcode 12.x trên Archive.org
+          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
+            curl -fL "https://archive.org" -o /tmp/swift.tar.xz || true
+            [ -s /tmp/swift.tar.xz ] && tar -xf /tmp/swift.tar.xz -C swift-libs-12.5/
           fi
 
-          echo "Đang giải nén Xcode.xip..."
-          xip -x Xcode.xip
-          rm -f Xcode.xip
-
-          cp Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift*.dylib swift-libs-12.5/
+          ls -la swift-libs-12.5/
 
       - name: Kiểm tra kiến trúc armv7 & đóng gói swift-libs-12.5.tar.xz
         run: |
-          lipo -info swift-libs-12.5/libswiftCore.dylib
+          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
+            echo "❌ Không tải được tự động từ nguồn dự phòng."
+            exit 1
+          fi
+          llvm-objdump --macho --private-headers swift-libs-12.5/libswiftCore.dylib | grep -E "cputype|minos"
           tar -cJf swift-libs-12.5.tar.xz -C swift-libs-12.5 .
           ls -lh swift-libs-12.5.tar.xz
 
@@ -45,5 +43,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: swift-libs-12.5
-          name: Swift 12.5 armv7 Runtime Dylibs
+          name: Swift armv7 Runtime Dylibs
           files: swift-libs-12.5.tar.xz
