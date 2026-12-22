@@ -88,16 +88,11 @@ jobs:
           # 2. Đóng gói file .deb (cài qua Cydia / Sileo vào /Applications)
           mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
           cp -R "$APP_DIR" deb_pkg/Applications/
-          cat << 'EOF' > deb_pkg/DEBIAN/control
-          Package: com.opaline.legacy
-          Name: Opaline (iOS 9/10)
-          Version: 1.0.0
-          Architecture: iphoneos-arm
-          Description: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)
-          Maintainer: huynhsang0603
-          Author: verback2308 & Opaline Legacy
-          Section: Multimedia
-          EOF
+          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
+          cp -R "$APP_DIR" deb_pkg/Applications/
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)\nMaintainer: huynhsang0603\nAuthor: verback2308 & Opaline Legacy\nSection: Multimedia\n" > deb_pkg/DEBIAN/control
+          dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
+ 
           dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
           ls -lh artifacts/
 
