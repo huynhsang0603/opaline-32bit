@@ -20,7 +20,7 @@ jobs:
       - name: Install ldid (precompiled binary)
         run: |
           mkdir -p "$HOME/bin"
-          curl -fL "https://github.com/releases/latest/download/ldid_macosx_x86_64" -o "$HOME/bin/ldid"
+          curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64" -o "$HOME/bin/ldid"
           chmod +x "$HOME/bin/ldid"
           file "$HOME/bin/ldid"
           echo "$HOME/bin" >> $GITHUB_PATH
