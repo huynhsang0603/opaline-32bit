@@ -21,7 +21,7 @@ jobs:
 
       - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
-          SWIFT_HOST="https://swift.org"
+          SWIFT_HOST="https://www.download.swift.org"
           SWIFT_PATH="/swift-5.6.1-release/ubuntu2004/swift-5.6.1-RELEASE/swift-5.6.1-RELEASE-ubuntu20.04.tar.gz"
           mkdir -p "$HOME/legacy-ios9/toolchain/swift"
           curl -fL "${SWIFT_HOST}${SWIFT_PATH}" -o /tmp/swift.tar.gz
