@@ -55,11 +55,39 @@ jobs:
 
       - name: Compile Swift for armv7 (iOS 9.3+)
         run: |
+          SDK_PATH="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
+          SWIFT_LIB="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift"
+
+          # Xóa header Linux xung đột
+          rm -rf "$SWIFT_LIB/dispatch" "$SWIFT_LIB/CoreFoundation" "$SWIFT_LIB/os"
+
+          # Nếu trong toolchain đã có Dispatch.swiftmodule thì xóa bản trùng trong SDK để tránh lệch phiên bản
+          if [ -d "$SWIFT_LIB/iphoneos/Dispatch.swiftmodule" ]; then
+            rm -rf "$SDK_PATH/usr/lib/swift/Dispatch.swiftmodule"
+          fi
+
           export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
-          export SWIFTC="$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
-          export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
+          export SDK="$SDK_PATH"
+
+          cat > /tmp/swiftc-ios <<EOF
+          #!/usr/bin/env bash
+          "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" \
+            -resource-dir "$SWIFT_LIB" \
+            -Xcc -I"$SDK_PATH/usr/include" \
+            "\$@" > /tmp/swiftc-full.log 2>&1
+          RET=\$?
+          if [ \$RET -ne 0 ]; then
+            echo "=== FIRST 25 ERRORS ==="
+            grep -B 2 -A 2 "error:" /tmp/swiftc-full.log | head -n 60
+          fi
+          exit \$RET
+          EOF
+          chmod +x /tmp/swiftc-ios
+          export SWIFTC="/tmp/swiftc-ios"
+
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
+
       - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
