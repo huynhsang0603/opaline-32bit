@@ -2,9 +2,7 @@ name: Build Opaline Legacy (iOS 9/10 armv7 + arm64)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - legacy/ios9-integration
+ 
 
 permissions:
   contents: write
