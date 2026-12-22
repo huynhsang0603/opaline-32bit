@@ -1,200 +1,108 @@
-name: Build Opaline 32-bit (Swift 5.6.1 Linux)
+name: Build Opaline Legacy (iOS 9/10 armv7 + arm64)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - legacy/ios9-integration
+
+permissions:
+  contents: write
 
 jobs:
-  build-armv7:
-    runs-on: ubuntu-22.04
+  build:
+    runs-on: macos-latest
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: legacy/ios9-integration
 
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake automake autoconf libtool pkg-config \
-            clang lld llvm libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
-            liblzma-dev uuid-dev libdispatch-dev libncurses5 python3-pil fakeroot dpkg git curl xz-utils
-      - name: Fetch Swift 5.6.1 Linux Toolchain
-        run: |
-          mkdir -p "$HOME/legacy-ios9/toolchain/swift"
-          HOST="download.swift.org"
-          FILE="swift-5.6.1-release/ubuntu2004/swift-5.6.1-RELEASE/swift-5.6.1-RELEASE-ubuntu20.04.tar.gz"
-          curl -fL "https://${HOST}/${FILE}" -o /tmp/swift.tar.gz
-          tar -xzf /tmp/swift.tar.gz -C "$HOME/legacy-ios9/toolchain/swift" --strip-components=1
-          "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" --version
+      - name: Install tools (ldid, xz, dpkg)
+        run: brew install ldid xz dpkg
 
-
-
-      - name: Build ldid & cctools-port (arm-apple-darwin11)
-        run: |
-          mkdir -p /tmp/tools "$HOME/.local/bin"
-          GH="https://github.com"
-
-          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/.local/bin/ldid"
-          chmod 0755 "$HOME/.local/bin/ldid"
-
-          git clone --depth 1 --branch 986-ld64-711 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
-          cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 \
-            CFLAGS="-O2 -DDISPATCH_QUEUE_SERIAL=NULL -DDISPATCH_APPLY_AUTO=NULL"
-          make -j$(nproc)
-          make install
-
-      - name: Fetch Full iOS 14.5 SDK (sparse-checkout)
-        run: |
-          SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
-          mkdir -p "$SDK_DIR"
-          SDK_REPO="https://github.com/xybp888/iOS-SDKs.git"
-          git clone --depth 1 --filter=blob:none --sparse "$SDK_REPO" /tmp/sdks
-          cd /tmp/sdks && git sparse-checkout set iPhoneOS14.5.sdk
-          cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
-
-      - name: Compile Swift for armv7 (iOS 9.3+)
-        run: |
-          SDK_PATH="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
-          SWIFT_LIB="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift"
-
-          # 1. Xóa header Linux xung đột
-          rm -rf "$SWIFT_LIB/dispatch" "$SWIFT_LIB/CoreFoundation" "$SWIFT_LIB/os"
-
-          # 2. Bổ sung file Dispatch.apinotes để ánh xạ kiểu C sang lớp Swift (DispatchQueue, __DispatchData...)
-          cat > "$SDK_PATH/usr/include/dispatch/Dispatch.apinotes" <<'EOF'
-          ---
-          Name: Dispatch
-          Classes:
-          - Name: OS_dispatch_object
-            SwiftName: DispatchObject
-          - Name: OS_dispatch_queue
-            SwiftName: DispatchQueue
-          - Name: OS_dispatch_queue_serial
-            SwiftName: DispatchQueue
-          - Name: OS_dispatch_queue_concurrent
-            SwiftName: DispatchQueue
-          - Name: OS_dispatch_queue_main
-            SwiftName: DispatchQueue
-          - Name: OS_dispatch_queue_global
-            SwiftName: DispatchQueue
-          - Name: OS_dispatch_group
-            SwiftName: DispatchGroup
-          - Name: OS_dispatch_semaphore
-            SwiftName: DispatchSemaphore
-          - Name: OS_dispatch_source
-            SwiftName: DispatchSource
-          - Name: OS_dispatch_data
-            SwiftName: __DispatchData
-          - Name: OS_dispatch_io
-            SwiftName: DispatchIO
-          - Name: OS_dispatch_workloop
-            SwiftName: DispatchWorkloop
-          Protocols:
-          - Name: OS_dispatch_source_mach_send
-            SwiftName: DispatchSourceMachSend
-          - Name: OS_dispatch_source_mach_receive
-            SwiftName: DispatchSourceMachReceive
-          - Name: OS_dispatch_source_memorypressure
-            SwiftName: DispatchSourceMemoryPressure
-          - Name: OS_dispatch_source_proc
-            SwiftName: DispatchSourceProcess
-          - Name: OS_dispatch_source_timer
-            SwiftName: DispatchSourceTimer
-          - Name: OS_dispatch_source_vnode
-            SwiftName: DispatchSourceFileSystemObject
-          - Name: OS_dispatch_source_data_add
-            SwiftName: DispatchSourceUserDataAdd
-          - Name: OS_dispatch_source_data_or
-            SwiftName: DispatchSourceUserDataOr
-          - Name: OS_dispatch_source_data_replace
-            SwiftName: DispatchSourceUserDataReplace
-          EOF
-
-          export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
-          export SDK="$SDK_PATH"
-          export OPT="-Onone"
-
-          cat > /tmp/swiftc-ios <<EOF
-          #!/usr/bin/env bash
-          "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" \
-            -resource-dir "$SWIFT_LIB" \
-            "\$@" > /tmp/swiftc-full.log 2>&1
-          RET=\$?
-          if [ \$RET -ne 0 ]; then
-            echo "=== TOP 15 FIRST ERRORS ==="
-            grep -m 15 -B 1 -A 2 "error:" /tmp/swiftc-full.log
-          fi
-          exit \$RET
-          EOF
-          chmod +x /tmp/swiftc-ios
-          export SWIFTC="/tmp/swiftc-ios"
-
-          chmod +x scripts/legacy/*.sh scripts/legacy/*.py
-          ./scripts/legacy/build.sh | tail -n 100
-          exit ${PIPESTATUS[0]}
-
-
-
-
-
-      - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
+      - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.TOOLCHAIN_TOKEN }}
         run: |
-          SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
-          SWIFT_IOS_DIR="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/iphoneos"
-          mkdir -p "$SDK_DIR" "$SWIFT_IOS_DIR" /tmp/swift-extract
+          mkdir -p "$HOME/toolchain" "$HOME/sdks"
+          gh release download v13.2.1 \
+            --repo huynhsang0603/xcode-12 \
+            -p "*.tar.xz"
+          tar -xJf XcodeDefault-13.2.1-ios.tar.xz -C "$HOME/toolchain/"
+          tar -xJf iPhoneOS15.2.sdk.tar.xz -C "$HOME/sdks/"
+          rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
 
-          RELEASE_TAG="v1.0-toolchain"
-          BASE_URL="https://github.com{{ github.repository }}/releases/download/${RELEASE_TAG}"
-
-          # 1. Tải và giải nén Full iPhoneOS14.5.sdk
-          curl -fL -H "Authorization: token $GH_TOKEN" "${BASE_URL}/iPhoneOS14.5.sdk.tar.xz" -o /tmp/sdk.tar.xz
-          tar -xJf /tmp/sdk.tar.xz -C "$SDK_DIR"
-
-          # 2. Tải và giải nén thư viện Swift armv7 (gồm cả *.swiftmodule và libswift*.dylib)
-          curl -fL -H "Authorization: token $GH_TOKEN" "${BASE_URL}/swift-libs-12.5.tar.xz" -o /tmp/swift-libs.tar.xz
-          tar -xJf /tmp/swift-libs.tar.xz -C /tmp/swift-extract
-          find /tmp/swift-extract -maxdepth 3 \( -name "*.swiftmodule" -o -name "*.dylib" \) -exec cp -r {} "$SWIFT_IOS_DIR/" \;
-
-          # Xóa file nhị phân .swiftmodule của Swift 5.4 để Swift 5.6.1 tự build từ .swiftinterface
-          find "$SWIFT_IOS_DIR" -name "armv7*.swiftmodule" -type f -delete
-          ls -la "$SWIFT_IOS_DIR"
-
-
-      - name: Package Cydia .deb (armv7)
+      - name: Build Opaline for armv7 & arm64
+        env:
+          SWIFTC: ${{ env.HOME }}/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc
+          SDK: ${{ env.HOME }}/sdks/iPhoneOS15.2.sdk
+          MODE: wmo
+          OPT: -Osize
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          export APP_PATH="$HOME/legacy-ios9/build/staging/Opaline.app"
-          export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
-          export OUT_DIR="$HOME/legacy-ios9/out"
-          mkdir -p "$APP_PATH/Frameworks"
+          chmod +x scripts/legacy/*.sh
+          
+          # 1. Biên dịch bản 32-bit (armv7 - iOS 9.3+)
+          TARGET="armv7-apple-ios9.3" BUILD="$HOME/build-armv7" ./scripts/legacy/build.sh
+          
+          # 2. Biên dịch bản 64-bit (arm64 - iOS 9.3+)
+          TARGET="arm64-apple-ios9.3" BUILD="$HOME/build-arm64" ./scripts/legacy/build.sh
 
-          # Nhúng & ký giả lập toàn bộ libswift*.dylib (armv7) từ SDK vào app
-          cp -n "$SDK/usr/lib/swift/iphoneos/"libswift*.dylib "$APP_PATH/Frameworks/" || true
-          find "$APP_PATH/Frameworks" -name "*.dylib" -exec ldid -S {} \; || true
-
-          cp "$HOME/legacy-ios9/build/Opaline" "$APP_PATH/Opaline"
-          chmod 0755 "$APP_PATH/Opaline"
-          ldid -Sscripts/legacy/Opaline.entitlements "$APP_PATH/Opaline"
-          ./scripts/legacy/make_deb.sh
-      - name: Compile Swift for armv7 (iOS 9.3+)
+      - name: Merge Universal Binary & Embed Swift Runtime
         run: |
-          # Xóa các thư mục header Linux gây xung đột với iOS SDK
-          rm -rf "$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/dispatch" \
-                 "$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/CoreFoundation" \
-                 "$HOME/legacy-ios9/toolchain/swift/usr/lib/swift/os"
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+          SWIFT_LIB="$HOME/toolchain/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
 
-          export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
-          export SWIFTC="$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
-          export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
-          chmod +x scripts/legacy/*.sh scripts/legacy/*.py
-          ./scripts/legacy/build.sh
+          # Gộp armv7 và arm64 thành 1 file thực thi chung
+          lipo -create \
+            "$HOME/build-armv7/Opaline" \
+            "$HOME/build-arm64/Opaline" \
+            -output "$APP_DIR/Opaline"
+          lipo -info "$APP_DIR/Opaline"
 
+          # Copy Info.plist từ project (nếu staging chưa có)
+          if [ ! -f "$APP_DIR/Info.plist" ] && [ -f "Opaline/Info.plist" ]; then
+            cp "Opaline/Info.plist" "$APP_DIR/Info.plist"
+          fi
 
-      - name: Upload .deb artifact
+          # Nhúng toàn bộ thư viện libswift*.dylib (chứa cả armv7 & arm64) vào Frameworks
+          mkdir -p "$APP_DIR/Frameworks"
+          for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
+            if [ -f "$SWIFT_LIB/$lib" ]; then
+              cp -f "$SWIFT_LIB/$lib" "$APP_DIR/Frameworks/"
+              ldid -S "$APP_DIR/Frameworks/$lib"
+            fi
+          done
+
+          # Ký giả lập binary chính
+          ldid -S "$APP_DIR/Opaline"
+
+      - name: Package IPA & DEB
+        run: |
+          mkdir -p artifacts
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+
+          # 1. Đóng gói file .ipa (cài qua Sideloadly / TrollStore / AppSync)
+          mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
+
+          # 2. Đóng gói file .deb (cài qua Cydia / Sileo vào /Applications)
+          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
+          cp -R "$APP_DIR" deb_pkg/Applications/
+          cat << 'EOF' > deb_pkg/DEBIAN/control
+          Package: com.opaline.legacy
+          Name: Opaline (iOS 9/10)
+          Version: 1.0.0
+          Architecture: iphoneos-arm
+          Description: Lightweight native YouTube client for iOS 9/10 (armv7 & arm64)
+          Maintainer: huynhsang0603
+          Author: verback2308 & Opaline Legacy
+          Section: Multimedia
+          EOF
+          dpkg-deb -Zgzip -b deb_pkg artifacts/Opaline-Legacy-iOS9-Universal.deb
+          ls -lh artifacts/
+
+      - name: Upload Artifacts (.ipa & .deb)
         uses: actions/upload-artifact@v4
         with:
-          name: Opaline-32bit-armv7
-          path: /home/runner/legacy-ios9/out/*.deb
+          name: Opaline-iOS9-Universal-Build
+          path: artifacts/*
