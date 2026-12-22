@@ -6,6 +6,8 @@ on:
 jobs:
   build-armv7:
     runs-on: ubuntu-latest
+    container:
+      image: swift:5.6.1-focal
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
