@@ -21,9 +21,12 @@ jobs:
       - name: Tải Full iPhoneOS14.5.sdk (chứa libswift armv7)
         run: |
           mkdir -p ~/sdks
-          git clone --depth 1 --filter=blob:none --sparse https://github.com /tmp/ios-sdks
+          REPO_URL="https://github.com/xybp888/iOS-SDKs.git"
+          git clone --depth 1 --filter=blob:none --sparse "$REPO_URL" /tmp/ios-sdks
           cd /tmp/ios-sdks && git sparse-checkout set iPhoneOS14.5.sdk
           mv /tmp/ios-sdks/iPhoneOS14.5.sdk ~/sdks/
+          ls -la ~/sdks/iPhoneOS14.5.sdk/usr/lib/swift/iphoneos/ | head -n 10
+
 
       - name: Biên dịch Opaline cho armv7 (iOS 9.0 / 10.0)
         run: |
