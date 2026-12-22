@@ -13,6 +13,22 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: legacy/ios9-integration
+     
+      - name: Install Linux dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git xz-utils \
+            build-essential cmake automake autoconf libtool pkg-config \
+            clang lld llvm llvm-dev libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
+            liblzma-dev uuid-dev libblocksruntime-dev libdispatch-dev libbsd-dev python3-pil fakeroot dpkg
+
+      
+      
+      
+      
+      
       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
@@ -36,20 +52,7 @@ jobs:
           ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
           swiftc --version
 
-      - name: Build ldid & cctools-port (arm-apple-darwin11)
-        run: |
-          mkdir -p /tmp/tools "$HOME/.local/bin"
-          GH="https://github.com"
-
-          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/.local/bin/ldid"
-          chmod 0755 "$HOME/.local/bin/ldid"
-          "$HOME/.local/bin/ldid" 2>&1 | head -n 2 || true
-
-          git clone --depth 1 --branch 986-ld64-711 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
-          cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
-          make -j$(nproc)
-          make install
+    
 
 
       - name: Fetch iOS 14.5 SDK
