@@ -20,13 +20,20 @@ jobs:
           XCODE_XIP_URL: ${{ secrets.XCODE_12_5_1_URL }}
         run: |
           mkdir -p swift-libs-12.5 tmp_xcode
-          if [ -n "$XCODE_XIP_URL" ]; then
-            ipsw extract --remote "$XCODE_XIP_URL" --regex "Toolchains/XcodeDefault\.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
-          else
-            # In nhanh help để kiểm tra nếu cần, sau đó tải bằng --more và --regex
-            ipsw download dev --help
-            ipsw download dev --more --regex "Xcode_12\.5\.1\.xip" --extract --extract-regex "Toolchains/XcodeDefault\.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+          
+          # Nếu chưa có XCODE_XIP_URL, dùng ipsw download dev --more --json để lấy URL từ Apple Portal
+          if [ -z "$XCODE_XIP_URL" ]; then
+            ipsw download dev --more --page 500 --json > dev_downloads.json
+            XCODE_XIP_URL=$(jq -r '.. | objects | select(.filename? // "" | test("Xcode_12\\.5\\.1\\.xip")) | .url' dev_downloads.json | head -n 1)
           fi
+
+          echo "Đã lấy được URL: ${XCODE_XIP_URL:0:60}..."
+          
+          # Rút trực tiếp các file libswift*.dylib từ xa (nếu ipsw extract hỗ trợ --remote)
+          ipsw extract --help
+          ipsw extract --remote "$XCODE_XIP_URL" --pattern "libswift.*\.dylib$" -o ./tmp_xcode || true
+
           find ./tmp_xcode -name "libswift*.dylib" -exec cp {} ./swift-libs-12.5/ \;
           ls -la swift-libs-12.5/
+
 
