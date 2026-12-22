@@ -29,7 +29,7 @@ jobs:
           ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
           swiftc --version
 
-       - name: Build ldid & cctools-port (arm-apple-darwin11)
+      - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
           GH="https://github.com"
