@@ -1,79 +1,48 @@
-name: Build Opaline 32-bit (Swift 5.6.1 Linux)
+name: Build Opaline 32-bit (macOS Runner)
 
 on:
   workflow_dispatch:
 
 jobs:
   build-armv7:
-    runs-on: ubuntu-latest
-    container:
-      image: swift:5.6.1-focal
+    runs-on: macos-13
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           ref: legacy/ios9-integration
-     
-      - name: Install Linux dependencies
+
+      - name: Install packaging tools (ldid, dpkg, Pillow)
         run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            ca-certificates curl git xz-utils \
-            build-essential cmake automake autoconf libtool pkg-config \
-            clang lld llvm llvm-dev libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
-            liblzma-dev uuid-dev libblocksruntime-dev libdispatch-dev libbsd-dev python3-pil fakeroot dpkg
+          brew install ldid dpkg
+          python3 -m pip install --upgrade pip pillow
 
-      
-      
-      
-      
-      
-      - name: Build ldid & cctools-port (arm-apple-darwin11)
-        run: |
-          mkdir -p /tmp/tools "$HOME/.local/bin"
-          GH="https://github.com"
-
-          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/.local/bin/ldid"
-          chmod 0755 "$HOME/.local/bin/ldid"
-          "$HOME/.local/bin/ldid" 2>&1 | head -n 2 || true
-
-          git clone --depth 1 --branch 986-ld64-711 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
-          cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 \
-            CFLAGS="-O2 -DDISPATCH_QUEUE_SERIAL=NULL -DDISPATCH_APPLY_AUTO=NULL"
-          make -j$(nproc)
-          make install
-
-
-      - name: Link pre-installed Swift 5.6.1 Toolchain
-        run: |
-          mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
-          ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
-          swiftc --version
-
-    
-
-
-      - name: Fetch iOS 14.5 SDK
+      - name: Fetch iOS 14.5 SDK (with armv7 support)
         run: |
           SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
           mkdir -p "$SDK_DIR"
-          GH="https://github.com"
-          git clone --depth 1 "$GH/theos/sdks.git" /tmp/sdks
+          git clone --depth 1 https://github.com /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
+
+      - name: Select Xcode & Check Swift
+        run: |
+          # Liệt kê các bản Xcode có sẵn trên runner
+          ls -d /Applications/Xcode*.app
+          # Chọn bản Xcode cũ nhất có sẵn trên runner (thường là Xcode 13.x hoặc 14.x vẫn hỗ trợ armv7)
+          OLDEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | head -n 1)
+          echo "Using Xcode: $OLDEST_XCODE"
+          sudo xcode-select -s "$OLDEST_XCODE/Contents/Developer"
+          swiftc --version
 
       - name: Compile Swift for armv7 (iOS 9.3+)
         run: |
-          export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
-          export SWIFTC="$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
+          export SWIFTC="$(xcrun --find swiftc)"
           export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
 
       - name: Package Cydia .deb (armv7)
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
           export APP_PATH="$HOME/legacy-ios9/build/staging/Opaline.app"
           export OUT_DIR="$HOME/legacy-ios9/out"
           mkdir -p "$APP_PATH/Frameworks"
