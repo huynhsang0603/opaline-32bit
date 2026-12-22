@@ -93,12 +93,13 @@ struct PlaybackStepRegistry {
     /// before the step that works. Progressive is a plain muxed MP4 and plays
     /// today; `CompositionDelivery` replaces the HLS path properly at M4.
     private static func ordered(_ steps: [PlaybackStep]) -> [PlaybackStep] {
-        #if LEGACY_IOS9
+               #if LEGACY_IOS9
         let unplayable: Set<String> = ["visionos.range"]
         let usable = steps.filter { !unplayable.contains($0.id) }
-        return usable.filter { $0.id == "progressive" }
-            + usable.filter { $0.id != "progressive" }
+        return usable.filter { $0.id == "legacy.composition" }
+            + usable.filter { $0.id != "legacy.composition" }
         #else
+
         return steps
         #endif
     }
