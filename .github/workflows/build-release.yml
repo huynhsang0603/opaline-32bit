@@ -18,7 +18,7 @@ jobs:
       - name: Cài đặt ldid và dpkg
         run: brew install ldid dpkg
 
-       - name: Tải & giải nén Full iPhoneOS14.5.sdk
+      - name: Tải & giải nén Full iPhoneOS14.5.sdk
         run: |
           mkdir -p ~/sdks
           REPO_URL="https://github.com/xybp888/iOS-SDKs.git"
