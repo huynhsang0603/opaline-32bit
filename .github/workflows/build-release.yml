@@ -38,7 +38,9 @@ jobs:
       - name: Build Opaline for armv7 & arm64
         run: |
           chmod +x scripts/legacy/*.sh
-          SDK_PATH=$(find "$HOME/sdks" -maxdepth 2 -name "iPhoneOS*.sdk" -type d | head -n 1)
+          ls -la "$HOME/sdks"
+          # Tìm thư mục SDK (kể cả symlink hoặc thư mục con)
+          SDK_PATH=$(find "$HOME/sdks" -maxdepth 3 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
 
           SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
@@ -56,6 +58,7 @@ jobs:
           TARGET="arm64-apple-ios9.3" \
           BUILD="$HOME/build-arm64" \
           bash ./scripts/legacy/build.sh
+
 
 
 
