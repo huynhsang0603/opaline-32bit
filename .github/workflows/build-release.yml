@@ -33,13 +33,14 @@ jobs:
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
           GH="https://github.com"
-          git clone --depth 1 "$GH/ProcursusTeam/ldid.git" /tmp/tools/ldid
-          make -C /tmp/tools/ldid -j$(nproc)
-          install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
 
-          git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
+          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/.local/bin/ldid"
+          chmod 0755 "$HOME/.local/bin/ldid"
+
+          git clone --depth 1 --branch 986-ld64-711 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
+          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 \
+            CFLAGS="-O2 -DDISPATCH_QUEUE_SERIAL=NULL -DDISPATCH_APPLY_AUTO=NULL"
           make -j$(nproc)
           make install
 
