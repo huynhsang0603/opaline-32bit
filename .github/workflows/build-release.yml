@@ -1,47 +1,84 @@
-name: Pack Swift armv7 Dylibs (No Apple ID)
+name: Build Opaline 32-bit DEB
 
-on: workflow_dispatch
+on:
+  push:
+    branches: [ legacy/ios9-integration ]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  pack-swift-libs:
-    runs-on: ubuntu-latest
+  build-opaline-deb:
+    runs-on: macos-15
     steps:
-      - name: Cài đặt công cụ cần thiết
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt ldid và dpkg
+        run: brew install ldid dpkg
+
+      - name: Tải Full iPhoneOS14.5.sdk (chứa libswift armv7)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y llvm xz-utils git curl
+          mkdir -p ~/sdks
+          git clone --depth 1 --filter=blob:none --sparse https://github.com /tmp/ios-sdks
+          cd /tmp/ios-sdks && git sparse-checkout set iPhoneOS14.5.sdk
+          mv /tmp/ios-sdks/iPhoneOS14.5.sdk ~/sdks/
 
-      - name: Tải trực tiếp libswift*.dylib (armv7) từ kho mở
+      - name: Biên dịch Opaline cho armv7 (iOS 9.0 / 10.0)
         run: |
-          mkdir -p swift-libs-12.5
-          # Tải gói thư viện Swift runtime có sẵn kiến trúc armv7 cho iOS 10 từ repo cộng đồng
-          git clone --depth 1 https://github.com /tmp/ios-sdks || true
-          find /tmp/ios-sdks -name "libswift*.dylib" -exec cp {} swift-libs-12.5/ \;
+          xcodebuild \
+            -project Opaline.xcodeproj \
+            -scheme Opaline \
+            -configuration Release \
+            -sdk ~/sdks/iPhoneOS14.5.sdk \
+            -arch armv7 \
+            ARCHS=armv7 \
+            VALID_ARCHS=armv7 \
+            IPHONEOS_DEPLOYMENT_TARGET=9.0 \
+            ONLY_ACTIVE_ARCH=NO \
+            ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=YES \
+            ENABLE_BITCODE=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SYMROOT="$PWD/build"
 
-          # Nếu chưa đủ, tải thêm từ kho lưu trữ toolchain Xcode 12.x trên Archive.org
-          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
-            curl -fL "https://archive.org" -o /tmp/swift.tar.xz || true
-            [ -s /tmp/swift.tar.xz ] && tar -xf /tmp/swift.tar.xz -C swift-libs-12.5/
-          fi
-
-          ls -la swift-libs-12.5/
-
-      - name: Kiểm tra kiến trúc armv7 & đóng gói swift-libs-12.5.tar.xz
+      - name: Ký ldid & đóng gói thành Opaline_armv7.deb
         run: |
-          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
-            echo "❌ Không tải được tự động từ nguồn dự phòng."
+          APP_PATH=$(find build/Release-iphoneos -name "Opaline.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "❌ Không tìm thấy Opaline.app sau khi build!"
             exit 1
           fi
-          llvm-objdump --macho --private-headers swift-libs-12.5/libswiftCore.dylib | grep -E "cputype|minos"
-          tar -cJf swift-libs-12.5.tar.xz -C swift-libs-12.5 .
-          ls -lh swift-libs-12.5.tar.xz
 
-      - name: Upload lên GitHub Releases
-        uses: softprops/action-gh-release@v2
+          # Đảm bảo copy các thư viện Swift armv7 vào Frameworks nếu Xcode chưa tự nhúng đủ
+          mkdir -p "$APP_PATH/Frameworks"
+          cp -n ~/sdks/iPhoneOS14.5.sdk/usr/lib/swift/iphoneos/libswift*.dylib "$APP_PATH/Frameworks/" || true
+
+          # Ký giả lập toàn bộ dylib và binary chính
+          find "$APP_PATH/Frameworks" -name "*.dylib" -exec ldid -S {} \; || true
+          ldid -S "$APP_PATH/Opaline"
+
+          # Đóng gói cấu trúc .deb chuẩn cho Cydia / Zebra / Filza
+          mkdir -p deb_pkg/DEBIAN deb_pkg/Applications
+          cp -R "$APP_PATH" deb_pkg/Applications/
+
+          cat << 'EOF' > deb_pkg/DEBIAN/control
+          Package: com.huynhsang.opaline
+          Name: Opaline Legacy
+          Version: 1.0.0
+          Architecture: iphoneos-arm
+          Description: Opaline YouTube client for iOS 9/10 (armv7)
+          Maintainer: huynhsang0603
+          Section: Multimedia
+          EOF
+
+          dpkg-deb --build deb_pkg Opaline_armv7.deb
+          ls -lh Opaline_armv7.deb
+
+      - name: Lưu file Opaline_armv7.deb vào Artifacts
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: swift-libs-12.5
-          name: Swift armv7 Runtime Dylibs
-          files: swift-libs-12.5.tar.xz
+          name: Opaline_armv7_deb
+          path: Opaline_armv7.deb
