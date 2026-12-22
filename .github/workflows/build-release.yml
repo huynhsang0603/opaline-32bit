@@ -12,20 +12,30 @@ jobs:
       - name: Cài đặt ipsw
         run: brew install blacktop/tap/ipsw
 
-      - name: Tải trực tiếp libswift*.dylib (armv7) từ Xcode 12.5.1
+      - name: Tải chỉ các file libswift*.dylib (armv7) từ Xcode 12.5.1
         env:
-          # Cần Apple ID & mật khẩu (không bật 2FA hoặc dùng session cookie) nếu link yêu cầu auth,
-          # hoặc dùng mirror Xcode_12.5.1.xip công khai nếu có
+          # Cách A: Nếu dùng Apple Developer Portal (khuyên dùng session cookie nếu bật 2FA)
           IPSW_APPLE_ID: ${{ secrets.APPLE_ID }}
           IPSW_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          IPSW_DEV_PORTAL_SESSION: ${{ secrets.APPLE_SESSION }}
+          # Cách B: Nếu có link tải trực tiếp Xcode_12.5.1.xip (không cần đăng nhập)
+          XCODE_XIP_URL: ${{ secrets.XCODE_12_5_1_URL }}
         run: |
-          mkdir -p swift-libs-12.5
-          # Lệnh tải chỉ các file khớp mẫu libswift*.dylib trong thư mục iphoneos của Xcode 12.5.1
-          ipsw download dev --xcode 12.5.1 --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+          mkdir -p swift-libs-12.5 tmp_xcode
+          if [ -n "$XCODE_XIP_URL" ]; then
+            ipsw extract --remote "$XCODE_XIP_URL" --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+          else
+            ipsw download dev --release "Xcode 12.5.1" --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+          fi
           find ./tmp_xcode -name "libswift*.dylib" -exec cp {} ./swift-libs-12.5/ \;
+          ls -la swift-libs-12.5/
 
       - name: Kiểm tra kiến trúc armv7 & nén thành swift-libs-12.5.tar.xz
         run: |
+          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
+            echo "❌ Không tìm thấy libswiftCore.dylib! Kiểm tra lại bước tải."
+            exit 1
+          fi
           lipo -info swift-libs-12.5/libswiftCore.dylib
           tar -cJf swift-libs-12.5.tar.xz -C swift-libs-12.5 .
           ls -lh swift-libs-12.5.tar.xz
@@ -34,4 +44,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: swift-libs-12.5
+          name: Swift 12.5.1 armv7 Runtime Dylibs
           files: swift-libs-12.5.tar.xz
