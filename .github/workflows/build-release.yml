@@ -1,3 +1,17 @@
+
+name: Extract Swift 12.5 armv7 Dylibs
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  extract-swift-libs:
+    runs-on: macos-15
+    steps:
+      - name: Cài đặt ipsw
+        run: brew install blacktop/tap/ipsw
       - name: Tải chỉ các file libswift*.dylib (armv7) từ Xcode 12.5.1
         env:
           IPSW_APPLE_ID: ${{ secrets.APPLE_ID }}
