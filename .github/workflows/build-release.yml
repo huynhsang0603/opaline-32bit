@@ -22,7 +22,7 @@ jobs:
       - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
           mkdir -p "$HOME/legacy-ios9/toolchain/swift"
-          curl -fL "https://swift.org" -o /tmp/swift.tar.gz
+          curl -fL "https://download.swift.org" -o /tmp/swift.tar.gz
           tar -xzf /tmp/swift.tar.gz -C "$HOME/legacy-ios9/toolchain/swift" --strip-components=1
           rm -f /tmp/swift.tar.gz
 
