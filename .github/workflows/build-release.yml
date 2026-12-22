@@ -9,7 +9,7 @@ jobs:
     container:
       image: swift:5.6.1-focal
     steps:
-      - name: Checkout code
+       - name: Checkout code
         uses: actions/checkout@v4
         with:
           ref: legacy/ios9-integration
@@ -27,13 +27,13 @@ jobs:
 
 
 
-      - name: Link pre-installed Swift 5.6.1 Toolchain
+              - name: Link pre-installed Swift 5.6.1 Toolchain
         run: |
           mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
           ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
           swiftc --version
 
-      - name: Build ldid & cctools-port (arm-apple-darwin11)
+           - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
           GH="https://github.com"
@@ -50,7 +50,7 @@ jobs:
 
 
 
-      - name: Fetch iOS 14.5 SDK
+             - name: Fetch iOS 14.5 SDK
         run: |
           SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
           mkdir -p "$SDK_DIR"
@@ -58,7 +58,7 @@ jobs:
           git clone --depth 1 "$GH/theos/sdks.git" /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
 
-      - name: Compile Swift for armv7 (iOS 9.3+)
+               - name: Compile Swift for armv7 (iOS 9.3+)
         run: |
           export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
           export SWIFTC="$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
@@ -66,7 +66,7 @@ jobs:
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
 
-      - name: Package Cydia .deb (armv7)
+                - name: Package Cydia .deb (armv7)
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           export APP_PATH="$HOME/legacy-ios9/build/staging/Opaline.app"
