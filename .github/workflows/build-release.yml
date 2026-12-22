@@ -58,15 +58,19 @@ jobs:
           SDK_PATH="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           SWIFT_LIB="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift"
 
+          # 1. Xóa header Linux xung đột
           rm -rf "$SWIFT_LIB/dispatch" "$SWIFT_LIB/CoreFoundation" "$SWIFT_LIB/os"
 
-          if [ -d "$SWIFT_LIB/iphoneos/Dispatch.swiftmodule" ]; then
-            rm -rf "$SDK_PATH/usr/lib/swift/Dispatch.swiftmodule"
-          fi
+          # 2. Vá trực tiếp os/object.h trong SDK để bật OS_OBJECT_USE_OBJC=1 cho armv7
+          cat >> "$SDK_PATH/usr/include/os/object.h" <<'EOF'
+          #undef OS_OBJECT_USE_OBJC
+          #define OS_OBJECT_USE_OBJC 1
+          #undef OS_OBJECT_USE_OBJC_RETAIN_RELEASE
+          #define OS_OBJECT_USE_OBJC_RETAIN_RELEASE 1
+          EOF
 
           export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
           export SDK="$SDK_PATH"
-          # Chuyển từ -Osize sang -Onone để biên dịch nhanh gấp 5 lần và không tràn RAM
           export OPT="-Onone"
 
           cat > /tmp/swiftc-ios <<EOF
@@ -87,6 +91,7 @@ jobs:
 
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
+
 
 
       - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
