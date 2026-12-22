@@ -58,17 +58,63 @@ jobs:
           SDK_PATH="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           SWIFT_LIB="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift"
 
-          # Xóa header Linux xung đột
+          # 1. Xóa header Linux xung đột
           rm -rf "$SWIFT_LIB/dispatch" "$SWIFT_LIB/CoreFoundation" "$SWIFT_LIB/os"
 
-          # Kiểm tra xem SDK có Dispatch.apinotes không
-          ls -la "$SDK_PATH/usr/include/dispatch/"
+          # 2. Bổ sung file Dispatch.apinotes để ánh xạ kiểu C sang lớp Swift (DispatchQueue, __DispatchData...)
+          cat > "$SDK_PATH/usr/include/dispatch/Dispatch.apinotes" <<'EOF'
+          ---
+          Name: Dispatch
+          Classes:
+          - Name: OS_dispatch_object
+            SwiftName: DispatchObject
+          - Name: OS_dispatch_queue
+            SwiftName: DispatchQueue
+          - Name: OS_dispatch_queue_serial
+            SwiftName: DispatchQueue
+          - Name: OS_dispatch_queue_concurrent
+            SwiftName: DispatchQueue
+          - Name: OS_dispatch_queue_main
+            SwiftName: DispatchQueue
+          - Name: OS_dispatch_queue_global
+            SwiftName: DispatchQueue
+          - Name: OS_dispatch_group
+            SwiftName: DispatchGroup
+          - Name: OS_dispatch_semaphore
+            SwiftName: DispatchSemaphore
+          - Name: OS_dispatch_source
+            SwiftName: DispatchSource
+          - Name: OS_dispatch_data
+            SwiftName: __DispatchData
+          - Name: OS_dispatch_io
+            SwiftName: DispatchIO
+          - Name: OS_dispatch_workloop
+            SwiftName: DispatchWorkloop
+          Protocols:
+          - Name: OS_dispatch_source_mach_send
+            SwiftName: DispatchSourceMachSend
+          - Name: OS_dispatch_source_mach_receive
+            SwiftName: DispatchSourceMachReceive
+          - Name: OS_dispatch_source_memorypressure
+            SwiftName: DispatchSourceMemoryPressure
+          - Name: OS_dispatch_source_proc
+            SwiftName: DispatchSourceProcess
+          - Name: OS_dispatch_source_timer
+            SwiftName: DispatchSourceTimer
+          - Name: OS_dispatch_source_vnode
+            SwiftName: DispatchSourceFileSystemObject
+          - Name: OS_dispatch_source_data_add
+            SwiftName: DispatchSourceUserDataAdd
+          - Name: OS_dispatch_source_data_or
+            SwiftName: DispatchSourceUserDataOr
+          - Name: OS_dispatch_source_data_replace
+            SwiftName: DispatchSourceUserDataReplace
+          EOF
 
           export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
           export SDK="$SDK_PATH"
           export OPT="-Onone"
 
-          # Bỏ -Xcc -I... để Clang không bỏ qua file Dispatch.apinotes của SDK!
           cat > /tmp/swiftc-ios <<EOF
           #!/usr/bin/env bash
           "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" \
@@ -87,6 +133,7 @@ jobs:
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh | tail -n 100
           exit ${PIPESTATUS[0]}
+
 
 
 
