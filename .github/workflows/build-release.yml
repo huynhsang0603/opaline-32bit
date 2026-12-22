@@ -29,19 +29,23 @@ jobs:
           ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
           swiftc --version
 
-      - name: Build ldid & cctools-port (arm-apple-darwin11)
+       - name: Build ldid & cctools-port (arm-apple-darwin11)
         run: |
           mkdir -p /tmp/tools "$HOME/.local/bin"
           GH="https://github.com"
-          git clone --depth 1 "$GH/ProcursusTeam/ldid.git" /tmp/tools/ldid
-          make -C /tmp/tools/ldid -j$(nproc)
-          install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
 
+          # Tải trực tiếp binary ldid đã build sẵn cho Linux x86_64
+          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$HOME/.local/bin/ldid"
+          chmod 0755 "$HOME/.local/bin/ldid"
+          "$HOME/.local/bin/ldid"
+
+          # Build cctools-port
           git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
           cd /tmp/tools/cctools-port/cctools
-          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
+          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11 --disable-tapi --disable-xar
           make -j$(nproc)
           make install
+
 
       - name: Fetch iOS 14.5 SDK
         run: |
