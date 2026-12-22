@@ -53,29 +53,29 @@ jobs:
           cd /tmp/sdks && git sparse-checkout set iPhoneOS14.5.sdk
           cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
 
-      - name: Compile Swift for armv7 (iOS 9.3+)
+       - name: Compile Swift for armv7 (iOS 9.3+)
         run: |
           SDK_PATH="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
           SWIFT_LIB="$HOME/legacy-ios9/toolchain/swift/usr/lib/swift"
 
-          # Xóa header Linux xung đột
           rm -rf "$SWIFT_LIB/dispatch" "$SWIFT_LIB/CoreFoundation" "$SWIFT_LIB/os"
 
-          # Nếu trong toolchain đã có Dispatch.swiftmodule thì xóa bản trùng trong SDK để tránh lệch phiên bản
           if [ -d "$SWIFT_LIB/iphoneos/Dispatch.swiftmodule" ]; then
             rm -rf "$SDK_PATH/usr/lib/swift/Dispatch.swiftmodule"
           fi
 
           export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
           export SDK="$SDK_PATH"
+          # Chuyển từ -Osize sang -Onone để biên dịch nhanh gấp 5 lần và không tràn RAM
+          export OPT="-Onone"
 
           cat > /tmp/swiftc-ios <<EOF
           #!/usr/bin/env bash
-          "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" \
+          stdbuf -oL -eL "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc" \
             -resource-dir "$SWIFT_LIB" \
             -Xcc -I"$SDK_PATH/usr/include" \
-            "\$@" > /tmp/swiftc-full.log 2>&1
-          RET=\$?
+            "\$@" 2>&1 | tee /tmp/swiftc-full.log
+          RET=\${PIPESTATUS[0]}
           if [ \$RET -ne 0 ]; then
             echo "=== FIRST 25 ERRORS ==="
             grep -B 2 -A 2 "error:" /tmp/swiftc-full.log | head -n 60
@@ -87,6 +87,7 @@ jobs:
 
           chmod +x scripts/legacy/*.sh scripts/legacy/*.py
           ./scripts/legacy/build.sh
+
 
       - name: Fetch Full SDK & Swift armv7 Runtime from GitHub Release
         env:
