@@ -43,10 +43,14 @@ jobs:
         
       - name: Build Opaline for armv7 & arm64
         run: |
+          # Tạo lệnh nproc và stdbuf tương thích cho macOS
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
+          printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done\nexec "$@"\n' > "$HOME/bin/stdbuf"
+          chmod +x "$HOME/bin/nproc" "$HOME/bin/stdbuf"
+
           chmod +x scripts/legacy/*.sh
-          ls -la "$HOME/sdks"
-          # Tìm thư mục SDK (kể cả symlink hoặc thư mục con)
-          SDK_PATH=$(find "$HOME/sdks" -maxdepth 3 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
+          # Thêm -L để find tìm xuyên qua symlink iPhoneOS15.2.sdk
+          SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 3 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
 
           SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
@@ -64,6 +68,7 @@ jobs:
           TARGET="arm64-apple-ios9.3" \
           BUILD="$HOME/build-arm64" \
           bash ./scripts/legacy/build.sh
+
 
 
 
