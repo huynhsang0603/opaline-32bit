@@ -13,14 +13,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: legacy/ios9-integration
-      - name: Install Linux dependencies
+
+       - name: Install Linux dependencies
         run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential cmake automake autoconf libtool pkg-config \
             clang lld llvm llvm-dev libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
-            liblzma-dev uuid-dev libblocksruntime-dev libbsd-dev python3-pil fakeroot dpkg git curl xz-utils
+            liblzma-dev uuid-dev libblocksruntime-dev libdispatch-dev libbsd-dev python3-pil fakeroot dpkg git curl xz-utils
+
+
 
 
 
