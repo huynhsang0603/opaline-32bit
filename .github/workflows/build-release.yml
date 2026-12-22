@@ -1,48 +1,16 @@
-name: Extract Swift 12.5 armv7 Dylibs
-
-on: workflow_dispatch
-
-permissions:
-  contents: write
-
-jobs:
-  extract-swift-libs:
-    runs-on: macos-15
-    steps:
-      - name: Cài đặt ipsw
-        run: brew install blacktop/tap/ipsw
-
       - name: Tải chỉ các file libswift*.dylib (armv7) từ Xcode 12.5.1
         env:
-          # Cách A: Nếu dùng Apple Developer Portal (khuyên dùng session cookie nếu bật 2FA)
           IPSW_APPLE_ID: ${{ secrets.APPLE_ID }}
           IPSW_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           IPSW_DEV_PORTAL_SESSION: ${{ secrets.APPLE_SESSION }}
-          # Cách B: Nếu có link tải trực tiếp Xcode_12.5.1.xip (không cần đăng nhập)
           XCODE_XIP_URL: ${{ secrets.XCODE_12_5_1_URL }}
         run: |
           mkdir -p swift-libs-12.5 tmp_xcode
           if [ -n "$XCODE_XIP_URL" ]; then
             ipsw extract --remote "$XCODE_XIP_URL" --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
           else
-            ipsw download dev --release "Xcode 12.5.1" --pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
+            # Cú pháp chuẩn của ipsw download dev: dùng --more để tìm trong mục More Downloads của Apple
+            ipsw download dev --more --pattern "Xcode_12.5.1.xip" --extract --extract-pattern "Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/libswift.*\.dylib$" -o ./tmp_xcode
           fi
           find ./tmp_xcode -name "libswift*.dylib" -exec cp {} ./swift-libs-12.5/ \;
           ls -la swift-libs-12.5/
-
-      - name: Kiểm tra kiến trúc armv7 & nén thành swift-libs-12.5.tar.xz
-        run: |
-          if [ ! -f "swift-libs-12.5/libswiftCore.dylib" ]; then
-            echo "❌ Không tìm thấy libswiftCore.dylib! Kiểm tra lại bước tải."
-            exit 1
-          fi
-          lipo -info swift-libs-12.5/libswiftCore.dylib
-          tar -cJf swift-libs-12.5.tar.xz -C swift-libs-12.5 .
-          ls -lh swift-libs-12.5.tar.xz
-
-      - name: Upload lên GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: swift-libs-12.5
-          name: Swift 12.5.1 armv7 Runtime Dylibs
-          files: swift-libs-12.5.tar.xz
