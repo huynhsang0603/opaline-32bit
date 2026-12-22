@@ -18,14 +18,28 @@ jobs:
       - name: Cài đặt ldid và dpkg
         run: brew install ldid dpkg
 
-      - name: Tải Full iPhoneOS14.5.sdk (chứa libswift armv7)
+       - name: Tải & giải nén Full iPhoneOS14.5.sdk
         run: |
           mkdir -p ~/sdks
           REPO_URL="https://github.com/xybp888/iOS-SDKs.git"
           git clone --depth 1 --filter=blob:none --sparse "$REPO_URL" /tmp/ios-sdks
-          cd /tmp/ios-sdks && git sparse-checkout set iPhoneOS14.5.sdk
-          mv /tmp/ios-sdks/iPhoneOS14.5.sdk ~/sdks/
-          ls -la ~/sdks/iPhoneOS14.5.sdk/usr/lib/swift/iphoneos/ | head -n 10
+          cd /tmp/ios-sdks
+          git sparse-checkout set --no-cone "/*iPhoneOS14.5*"
+          ls -la /tmp/ios-sdks
+
+          # Giải nén nếu là file .tar.xz / .zip, hoặc di chuyển nếu là thư mục
+          ARCHIVE=$(find /tmp/ios-sdks -maxdepth 2 -name "iPhoneOS14.5.sdk*" | head -n 1)
+          if [ -d "$ARCHIVE" ]; then
+            mv "$ARCHIVE" ~/sdks/iPhoneOS14.5.sdk
+          elif [ -f "$ARCHIVE" ]; then
+            tar -xf "$ARCHIVE" -C ~/sdks/
+          else
+            echo "❌ Không tìm thấy iPhoneOS14.5.sdk trong repo!"
+            exit 1
+          fi
+
+          ls -la ~/sdks/iPhoneOS14.5.sdk/
+
 
 
       - name: Biên dịch Opaline cho armv7 (iOS 9.0 / 10.0)
