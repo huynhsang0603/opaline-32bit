@@ -51,7 +51,7 @@ jobs:
         run: |
           SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
           mkdir -p "$SDK_DIR"
-          GH="https://github.com"
+          GH="https://github.com/xybp888/iOS-SDKs.git"
           git clone --depth 1 "$GH/theos/sdks.git" /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
 
