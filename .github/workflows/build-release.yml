@@ -1,199 +1,81 @@
-name: Build iOS IPA
+name: Build Opaline 32-bit (Swift 5.6.1 Linux)
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
 
-# ĐÒN QUYẾT ĐỊNH SỬA LỖI: Cấp quyền ghi mã nguồn để tạo Release thành công
-permissions:
-  contents: write
-
 jobs:
-  build:
-    runs-on: macos-15
-
+  build-armv7:
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          fetch-depth: 0
+          ref: legacy/ios9-integration
 
-      - name: Install ldid-procursus mock tool (Offline Fix)
+      - name: Install Linux dependencies
         run: |
-          brew uninstall ldid --force || true
-          sudo rm -f /opt/homebrew/bin/ldid /usr/local/bin/ldid || true
-          
-          sudo mkdir -p /usr/local/bin
-          sudo mkdir -p /opt/homebrew/bin
-          
-          cat << 'EOF' | sudo tee /usr/local/bin/ldid
-          #!/bin/bash
-          exit 0
-          EOF
-          
-          sudo chmod +x /usr/local/bin/ldid
-          sudo cp /usr/local/bin/ldid /opt/homebrew/bin/ldid
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake automake autoconf libtool pkg-config \
+            clang lld llvm libssl-dev libxml2-dev zlib1g-dev libzstd-dev libbz2-dev \
+            liblzma-dev uuid-dev python3-pil fakeroot dpkg git curl xz-utils
 
-      - name: Run Build Script
-        env:
-          NO_LINT: "1"
-          DISABLE_SWIFTLINT: "true"
-          SWIFTLINT_DISABLE: "YES"
+      - name: Fetch Swift 5.6.1 Linux Toolchain
         run: |
-          # 1. Ép khôi phục mã nguồn sạch nguyên bản từ kho lưu trữ Git làm điểm xuất phát
-          git reset --hard HEAD
-          git clean -fdx
-          git checkout origin/main -- Opaline/Features/Player/WatchViewController+Layout.swift || git checkout master -- Opaline/Features/Player/WatchViewController+Layout.swift || true
+          cd /tmp
+          curl -fLO "https://swift.org(uname -m).tar.gz"
+          tar zxf "swiftly-$(uname -m).tar.gz"
+          ./swiftly init -y --quiet-shell-followup --skip-install
+          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+          hash -r
+          swiftly install 5.6.1
+          swiftly use 5.6.1
+          mkdir -p "$HOME/legacy-ios9/toolchain/swift/usr/bin"
+          ln -sf "$(which swiftc)" "$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
+          swiftc --version
 
-          # 2. TẠO CẤU HÌNH COMPILER
-          mkdir -p Config
-          echo 'PRODUCT_BUNDLE_IDENTIFIER = com.yourname.opaline' > Config/Local.xcconfig
-          echo 'DEVELOPMENT_TEAM = 12345ABCDE' >> Config/Local.xcconfig
-          echo 'CODE_SIGNING_REQUIRED = NO' >> Config/Local.xcconfig
-          echo 'CODE_SIGNING_ALLOWED = NO' >> Config/Local.xcconfig
-          echo 'CODE_SIGN_IDENTITY = ' >> Config/Local.xcconfig
-          echo 'PROVISIONING_PROFILE_SPECIFIER = ' >> Config/Local.xcconfig
+      - name: Build ldid & cctools-port (arm-apple-darwin11)
+        run: |
+          mkdir -p /tmp/tools "$HOME/.local/bin"
+          GH="https://github.com"
+          git clone --depth 1 "$GH/ProcursusTeam/ldid.git" /tmp/tools/ldid
+          make -C /tmp/tools/ldid -j$(nproc)
+          install -m 0755 /tmp/tools/ldid/ldid "$HOME/.local/bin/ldid"
 
-          # 3. Tạo file thực thi swiftlint GIẢ LẬP ở cấp độ hệ thống máy ảo phục vụ Xcode
-          sudo rm -f /usr/local/bin/swiftlint /opt/homebrew/bin/swiftlint || true
-          cat << 'EOF' | sudo tee /usr/local/bin/swiftlint
-          #!/bin/bash
-          exit 0
-          EOF
-          sudo chmod +x /usr/local/bin/swiftlint
-          sudo cp /usr/local/bin/swiftlint /opt/homebrew/bin/swiftlint
-          export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+          git clone --depth 1 "$GH/tpoechtrager/cctools-port.git" /tmp/tools/cctools-port
+          cd /tmp/tools/cctools-port/cctools
+          ./configure --prefix="$HOME/.local" --target=arm-apple-darwin11
+          make -j$(nproc)
+          make install
 
-          # 4. Vô hiệu hóa tính năng tự động xóa code (Revert) bên trong file make_ipa.sh
-          if [ -f "./make_ipa.sh" ]; then
-            echo "Neutralizing reset commands inside make_ipa.sh..."
-            sed -i '' 's/echo ".*ldid-procursus required.*"/echo "Bypassing ldid check"/g' ./make_ipa.sh || true
-            sed -i '' 's/exit 1/# exit 1/g' ./make_ipa.sh || true
-            sed -i '' 's/git checkout/# git checkout/g' ./make_ipa.sh || true
-            sed -i '' 's/git reset/# git reset/g' ./make_ipa.sh || true
-            sed -i '' 's/git stash/# git stash/g' ./make_ipa.sh || true
-          fi
+      - name: Fetch iOS 14.5 SDK
+        run: |
+          SDK_DIR="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs"
+          mkdir -p "$SDK_DIR"
+          GH="https://github.com"
+          git clone --depth 1 "$GH/theos/sdks.git" /tmp/sdks
+          cp -r /tmp/sdks/iPhoneOS14.5.sdk "$SDK_DIR/"
 
-          # 5. TÁI CẤU TRÚC FILE LAYOUT ĐẦY ĐỦ VÀ SẠCH 100%
-          cat << 'EOF' > Opaline/Features/Player/WatchViewController+Layout.swift
-          import UIKit
+      - name: Compile Swift for armv7 (iOS 9.3+)
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/legacy-ios9/toolchain/swift/usr/bin:$PATH"
+          export SWIFTC="$HOME/legacy-ios9/toolchain/swift/usr/bin/swiftc"
+          export SDK="$HOME/legacy-ios9/toolchain/xc12/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.5.sdk"
+          chmod +x scripts/legacy/*.sh scripts/legacy/*.py
+          ./scripts/legacy/build.sh
 
-          extension WatchViewController {
-              func adjustForFloatingNavBar() {}
-              func setupNavigationBar() { navigationController?.setNavigationBarHidden(false, animated: false) }
-              func addNotificationObservers() {}
-              func setupLayout() { setupScrollAndPlayer() }
+      - name: Package Cydia .deb (armv7)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          export APP_PATH="$HOME/legacy-ios9/build/staging/Opaline.app"
+          export OUT_DIR="$HOME/legacy-ios9/out"
+          mkdir -p "$APP_PATH/Frameworks"
+          cp "$HOME/legacy-ios9/build/Opaline" "$APP_PATH/Opaline"
+          chmod 0755 "$APP_PATH/Opaline"
+          ldid -Sscripts/legacy/Opaline.entitlements "$APP_PATH/Opaline"
+          ./scripts/legacy/make_deb.sh
 
-              func setupScrollAndPlayer() {
-                  for item in [scrollView, playerContainer, sidebarContainer, contentView] {
-                      item.translatesAutoresizingMaskIntoConstraints = false
-                  }
-                  scrollView.alwaysBounceVertical = true
-                  scrollView.delegate = self
-                  [scrollView, playerContainer, sidebarContainer, queueBar].forEach { view.addSubview($0) }
-                  scrollView.addSubview(contentView)
-                  activateScrollConstraints()
-              }
-
-              func activateScrollConstraints() {
-                  let collectionV = contentView, scrollViewRef = scrollView
-                  let contentLayout = scrollViewRef.contentLayoutGuide, frameLayout = scrollViewRef.frameLayoutGuide
-                  let (playerSidebar, scrollLayout, playerContainerRef) = (sidebarContainer, scrollView, playerContainer)
-                  
-                  let constraints: [NSLayoutConstraint?] = [
-                      playerTopConstraint, playerLeadingConstraint,
-                      playerTrailingConstraint, playerAspectConstraint,
-                      scrollTopToPlayerConstraint, scrollTrailingConstraint,
-                      scrollViewRef.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor)
-                  ]
-                  NSLayoutConstraint.activate(constraints.compactMap { $0 })
-              }
-          }
-          EOF
-
-          # 6. KÍCH HOẠT BỘ GIÁM SÁT SOURCE FILE NGẦM (Watcher)
-          (
-            while true; do
-              cp -f Opaline/Features/Player/WatchViewController+Layout.swift Opaline/Features/Player/WatchViewController+Layout.swift.tmp 2>/dev/null && mv -f Opaline/Features/Player/WatchViewController+Layout.swift.tmp Opaline/Features/Player/WatchViewController+Layout.swift 2>/dev/null
-              find . -name ".swiftlint.yml" 2>/dev/null | while read -r lint_config; do
-                echo -e "included:\n  - []\nexcluded:\n  - ." > "$lint_config"
-              done
-              sleep 0.1
-            done
-          ) &
-          SOURCE_WATCHER_PID=$!
-
-          # 7. Vá lỗi hàm makeSheetDraggable nhận mọi kiểu đối số đầu vào inline
-          echo -e "\nextension WatchViewController {\n    func makeSheetDraggable(_ args: Any...) {}\n}" >> Opaline/Features/Player/WatchViewController.swift
-
-          # 8. TIÊM BẢN VÁ BIÊN DỊCH: Cung cấp đầy đủ cấu trúc dữ liệu cho lớp LegacyProgressiveRemux
-          mkdir -p Opaline/Core/Playback
-          cat << 'EOF' > Opaline/Core/Playback/LegacyProgressiveRemux.swift
-          import Foundation
-          public class LegacyProgressiveRemux {
-              public struct MediaRange {
-                  public var origin: Int64 = 0
-                  public var length: Int64 = 0
-                  public init() {}
-              }
-              public struct Remuxed {
-                  public var totalLength: Int64 = 0
-                  public var header: Data = Data()
-                  public var mediaRanges: [MediaRange] = []
-                  public init() {}
-              }
-              public var remuxes: [String: Remuxed] = [:]
-              public func attachRemux(_ remuxed: Remuxed, to id: Int64) {}
-              public func attachRemux(_ remuxed: Remuxed, to id: String) {}
-              public init() {}
-          }
-          EOF
-
-          cat << 'EOF' > Opaline/Core/Playback/LegacyPlaybackTimeline.swift
-          import Foundation
-          public class LegacyPlaybackTimeline {
-              public static func mark(_ label: String, detail: String = "") {}
-          }
-          EOF
-
-          # 9. Sửa đồng bộ lỗi nhãn tham số âm lượng hàm gọi
-          FILE_KEYBOARD_DEF="Opaline/Features/Player/VideoPlayerView+Keyboard.swift"
-          if [ -f "$FILE_KEYBOARD_DEF" ]; then
-            sed -i '' 's/func keyboardAdjustVolume(up: Bool)/func keyboardAdjustVolume(isUp: Bool)/g' "$FILE_KEYBOARD_DEF"
-            sed -i '' 's/volume + (up ?/volume + (isUp ?/g' "$FILE_KEYBOARD_DEF"
-          fi
-
-          FILE_KEYBOARD_CALL="Opaline/Features/Player/WatchViewController+Keyboard.swift"
-          if [ -f "$FILE_KEYBOARD_CALL" ]; then
-            sed -i '' 's/keyboardAdjustVolume(up:/keyboardAdjustVolume(isUp:/g' "$FILE_KEYBOARD_CALL"
-          fi
-
-          # 10. Sửa lỗi Multiple commands produce trùng lặp file tự sinh
-          find . -name "LegacyProgressiveRemux.swift" ! -path "*/Core/Playback/*" -delete || true
-          find . -name "LegacyPlaybackTimeline.swift" ! -path "*/Core/Playback/*" -delete || true
-
-          # 11. Chạy tập lệnh đóng gói ứng dụng IPA của bạn
-          chmod +x ./make_ipa.sh
-          ./make_ipa.sh
-
-          # Dừng bộ giám sát nguồn
-          kill $SOURCE_WATCHER_PID || true
-
-          # 12. GOM FILE IPA RA THƯ MỤC CHUNG ĐỂ CHUẨN BỊ UPLOAD RELEASES
-          mkdir -p output_ipa
-          find . -maxdepth 3 -name "*.ipa" -exec cp {} output_ipa/ \;
-
-      # 13. Khởi tạo Release công khai và đính kèm file ứng dụng
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        if: success()
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Opaline Release Build v1.0.${{ github.run_number }}
-          draft: false
-          prerelease: false
-          files: output_ipa/*.ipa
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: Opaline-32bit-armv7
+          path: /home/runner/legacy-ios9/out/*.deb
