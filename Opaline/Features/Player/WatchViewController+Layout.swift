@@ -157,9 +157,7 @@ extension WatchViewController {
         playerMinHeight.priority = UILayoutPriority(999)
         playerMinHeight.isActive = true
 
-        let playerMinHeight = pc.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
-        playerMinHeight.priority = UILayoutPriority(999)
-        scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
+        
 
         sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
