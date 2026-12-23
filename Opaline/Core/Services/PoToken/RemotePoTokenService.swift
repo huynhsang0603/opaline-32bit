@@ -81,15 +81,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         if !isBooting { bootWebView() }
     }
 
-        waiters.append((binding, { [weak self] res in
-            if case .success(let tok) = res { self?.storeCached(tok, for: key) }
-            completion(res)
-        }))
-        if !isBooting {
-            bootWebView()
-        }
-    }
-
+        
     private func bootWebView() {
         isBooting = true
         isReady = false
@@ -187,12 +179,10 @@ _ = self.webView?.stringByEvaluatingJavaScript(from: "runBotguardChallenge(\(sel
         let tok = webView?.stringByEvaluatingJavaScript(from: "mintPOToken(\(jsonLit(binding)))") ?? ""
 if !tok.isEmpty { storeCached(tok, for: key); completion(.success(tok)) }
 else { completion(.failure(ProviderError.notReady)) }
-
+ }
            
-        }
-    }
-
-    private func flushWaiters() {
+       
+        private func flushWaiters() {
         let pending = waiters
         waiters.removeAll()
        for item in pending { mintNow(binding: item.binding, key: item.key, completion: item.cb) }
