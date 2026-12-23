@@ -35,7 +35,37 @@ final class CompositionDelivery: StreamDelivery {
     init(client: PlaybackClient) {
         self.client = client
     }
+    private func openSolvedStreams(
+        request: DeliveryRequest,
+        key: String,
+        completion: @escaping (Result<PreparedPlayback, Error>) -> Void
+    ) {
+        let info = request.info
+        let headers = client.streamHeaders(visitorData: info.visitorData)
+        let rawV = client.directURL(baseURL: request.video.url, poToken: nil)
+        let rawA = client.directURL(baseURL: request.audio.url, poToken: nil)
+        SABRDelivery.solvingThrottle(rawV) { [weak self] videoURL in
+            SABRDelivery.solvingThrottle(rawA) { [weak self] audioURL in
+                self?.publishAndBuild(
+                    request: request, key: key, headers: headers,
+                    videoURL: videoURL, audioURL: audioURL, completion: completion
+                )
+            }
+        }
+    }
+    private func publishAndBuild(
+        request: DeliveryRequest,
+        key: String,
+        headers: [String: String],
+        videoURL: URL,
+        audioURL: URL,
+        completion: @escaping (Result<PreparedPlayback, Error>) -> Void
+    ) {
+        let info = request.info
+        // Dán phần code từ dòng 95 (AppLog.player...) đến hết dòng 199 (#endif) vào đây
+    }
 
+    
     func prepare(
         _ request: DeliveryRequest,
         completion: @escaping (Result<PreparedPlayback, Error>) -> Void
@@ -45,22 +75,9 @@ final class CompositionDelivery: StreamDelivery {
         let key = request.video.url.absoluteString + "|" + request.audio.url.absoluteString
 
         lock.lock()
-        if var running = attempt, running.key == key {
-            // Same video, already loading. Attach to it rather than starting
-            // again: a touchscreen double-tap, or a tap repeated because the UI
-            // had not updated yet, must not throw away a composition that is
-            // already part-loaded. Restarting here is what produced four
-            // overlapping attempts, eight competing connections, and an
-            // identity throttled to death by googlevideo.
-            running.waiters.append(completion)
-            attempt = running
-            let waiting = running.waiters.count
-            lock.unlock()
-            AppLog.player("composition: joined the attempt in flight (\(waiting) waiting)")
-            return
-        }
-        let previous = attempt
-        lock.unlock()
+               openSolvedStreams(request: request, key: key, completion: completion)
+    }
+
 
         // A genuinely different video: stop the old one before starting.
         if let previous = previous {
