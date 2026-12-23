@@ -143,7 +143,11 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-                playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
+        playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
+        #if LEGACY_IOS9
+        playerTopConstraint?.constant = 64
+        #endif
+
         playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
@@ -493,6 +497,13 @@ extension WatchViewController {
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
+        #if LEGACY_IOS9
+let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
+let barHeight: CGFloat = 44
+let minTop = statusHeight + barHeight
+applyTopOffset(max(navBarBottom, minTop))
+#else
+
         guard let navBar = navigationController?.navigationBar,
               !navBar.isHidden
         else {
