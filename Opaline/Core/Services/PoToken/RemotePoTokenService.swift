@@ -1,6 +1,6 @@
 import Foundation
 import UIKit
-import WebKit
+import UIWebViewDelegate
 
 protocol PoTokenProvider: AnyObject {
     func fetchSessionToken(
@@ -23,11 +23,11 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
     private let apiKey = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
     private let solverURL = "https://raw.githubusercontent.com/huynhsang0603/YTlite/refs/heads/main/solver/challenge_solver.html"
 
-    private var webView: WKWebView?
+    private var webView: UIWebView?
     private var isBooting = false
     private var isReady = false
     private var renewAt: Date?
-    private var waiters: [(String, (Result<String, Error>) -> Void)] = []
+    private var waiters: [(binding: String, key: String, cb: (Result<String, Error>) -> Void)] = []
     private var cache: [String: (token: String, date: Date)] = [:]
     private let lock = NSLock()
 
@@ -98,12 +98,12 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
                     return
                 }
                 if self.webView == nil {
-                    let wv = WKWebView(frame: CGRect(x: -500, y: -500, width: 100, height: 100))
-                    wv.navigationDelegate = self
-                    UIApplication.shared.windows.first?.addSubview(wv)
-                    self.webView = wv
-                }
-                self.webView?.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
+                   let wv = UIWebView(frame: CGRect(x: -500, y: -500, width: 100, height: 100))
+wv.delegate = self
+UIApplication.shared.keyWindow?.addSubview(wv)
+self.webView = wv
+wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
+
             }
         }
     }
@@ -124,38 +124,23 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
         }.resume()
     }
 
-    func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-    ) {
-        guard let url = navigationAction.request.url?.absoluteString else {
-            decisionHandler(.allow)
-            return
-        }
-        if url.hasPrefix("status://") {
-            let status = String(url.dropFirst("status://".count))
-            if status == "scriptsLoaded" {
-                fetchChallenge()
-            } else if status == "vmReady" {
-                webView.evaluateJavaScript("createPOSignalOutput()", completionHandler: nil)
-            } else if status == "poReady" {
-                isReady = true
-                isBooting = false
-                flushWaiters()
-            }
-            decisionHandler(.cancel)
-            return
-        }
-        if url.hasPrefix("botguard-response://") {
-            let encoded = String(url.dropFirst("botguard-response://".count))
-            let answer = encoded.removingPercentEncoding ?? encoded
-            fetchIntegrityToken(bgResponse: answer)
-            decisionHandler(.cancel)
-            return
-        }
-        decisionHandler(.allow)
+   func webView(_ webView: UIWebView, shouldStartLoadWith request: URLRequest, navigationType: UIWebView.NavigationType) -> Bool {
+    guard let u = request.url?.absoluteString else { return true }
+    if u.hasPrefix("status://") {
+        let st = String(u.dropFirst(9))
+        if st == "scriptsLoaded" { fetchChallenge() }
+        else if st == "vmReady" { _ = webView.stringByEvaluatingJavaScript(from: "createPOSignalOutput()") }
+        else if st == "poReady" { isReady = true; isBooting = false; flushWaiters() }
+        return false
     }
+    if u.hasPrefix("botguard-response://") {
+        let raw = String(u.dropFirst(20))
+        fetchIntegrityToken(bgResponse: raw.removingPercentEncoding ?? raw)
+        return false
+    }
+    return true
+}
+
 
     private func fetchChallenge() {
         postAttestation(method: "Create", body: ["request_key": reqKey]) { [weak self] json in
@@ -177,7 +162,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
         }
     }
 
-    private func fetchIntegrityToken(bgResponse: String) {
+      private func fetchIntegrityToken(bgResponse: String) {
         postAttestation(
             method: "GenerateIT",
             body: ["request_key": reqKey, "botguard_response": bgResponse]
@@ -189,10 +174,11 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
             let ttl = (json?["estimatedTtlSecs"] as? Double) ?? 3600
             DispatchQueue.main.async {
                 self.renewAt = Date().addingTimeInterval(ttl * 0.8)
-                self.webView?.evaluateJavaScript("processIntegrityToken(\(self.jsonLit(token)))", completionHandler: nil)
+                _ = self.webView?.stringByEvaluatingJavaScript(from: "processIntegrityToken(\(self.jsonLit(token)))")
             }
         }
     }
+
 
     private func mintNow(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
         let js = "mintPOToken(\(jsonLit(binding)))"
