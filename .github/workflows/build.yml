@@ -132,7 +132,9 @@ jobs:
           print("Embedded Swift dylibs:", len(seen), sorted(seen))
           ' APP_DIR="$APP_DIR" SWIFT_LIB="$SWIFT_LIB"
           strip -x "$APP_DIR/Opaline" 2>/dev/null || true
- 
+          install_name_tool -add_rpath "@executable_path/Frameworks" "$APP_DIR/Opaline" 2>/dev/null || true
+          chmod 0755 "$APP_DIR/Opaline"
+          ldid -Sscripts/legacy/Opaline.entitlements "$APP_DIR/Opaline"
 
 
 
