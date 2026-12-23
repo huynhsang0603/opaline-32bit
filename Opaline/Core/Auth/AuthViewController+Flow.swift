@@ -2,7 +2,9 @@ import UIKit
 
 // MARK: - Auth Flow
 extension AuthViewController {
-    
+        func startAuth() {
+        OAuthClient.shared.requestDeviceCode { [weak self] result in
+
                                  
             DispatchQueue.main.async {
                 switch result {
