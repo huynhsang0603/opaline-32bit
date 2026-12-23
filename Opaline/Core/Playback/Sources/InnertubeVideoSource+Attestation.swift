@@ -1,28 +1,22 @@
 import Foundation
 
-// MARK: - Proving the client to the stream server
-
 extension InnertubeVideoSource {
-    /// A television has to prove itself before the stream server will serve
-    /// it; the anonymous clients are taken as they are. The token binds to
-    /// what the client names, and goes on to sign every SABR request.
-    func mintingTokenIfNeeded(_ completion: @escaping (String?) -> Void) {
-        guard let binding = client.attestationBinding else {
-            sabrPoToken = nil
-            completion(nil)
-            return
+    func mintingTokenIfNeeded(_ done: @escaping (String?) -> Void) {
+        guard let id = client.attestationBinding else {
+            sabrPoToken = nil; done(nil); return
         }
-        poTokenProvider.fetchSessionToken(
-            identifier: binding, client: client.name
-        ) { [weak self] result in
-            guard let token = try? result.get() else {
-                AppLog.player("tv: no pot minted, playback will likely be refused")
-                self?.sabrPoToken = nil
-                completion(nil)
-                return
-            }
-            self?.sabrPoToken = SABRDelivery.decodeConfig(token)
-            completion(token)
+        let guardLock = NSLock()
+        var isFinished = false
+        let finishOnce: (String?) -> Void = { [weak self] pot in
+            guardLock.lock(); defer { guardLock.unlock() }
+            guard !isFinished else { return }
+            isFinished = true
+            self?.sabrPoToken = pot.flatMap { SABRDelivery.decodeConfig($0) }
+            done(pot)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2.5) { finishOnce(nil) }
+        poTokenProvider.fetchSessionToken(identifier: id, client: client.name) { res in
+            finishOnce(try? res.get())
         }
     }
 }
