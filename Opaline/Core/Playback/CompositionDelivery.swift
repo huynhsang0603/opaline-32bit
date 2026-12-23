@@ -35,7 +35,7 @@ final class CompositionDelivery: StreamDelivery {
     init(client: PlaybackClient) {
         self.client = client
     }
-    private func openSolvedStreams(
+        private func openSolvedStreams(
         request: DeliveryRequest,
         key: String,
         completion: @escaping (Result<PreparedPlayback, Error>) -> Void
@@ -47,12 +47,17 @@ final class CompositionDelivery: StreamDelivery {
         SABRDelivery.solvingThrottle(rawV) { [weak self] videoURL in
             SABRDelivery.solvingThrottle(rawA) { [weak self] audioURL in
                 self?.publishAndBuild(
-                    request: request, key: key, headers: headers,
-                    videoURL: videoURL, audioURL: audioURL, completion: completion
+                    request: request,
+                    key: key,
+                    headers: headers,
+                    videoURL: videoURL,
+                    audioURL: audioURL,
+                    completion: completion
                 )
             }
         }
     }
+
     private func publishAndBuild(
         request: DeliveryRequest,
         key: String,
@@ -62,54 +67,19 @@ final class CompositionDelivery: StreamDelivery {
         completion: @escaping (Result<PreparedPlayback, Error>) -> Void
     ) {
         let info = request.info
-        // Dán phần code từ dòng 95 (AppLog.player...) đến hết dòng 199 (#endif) vào đây
-    }
-
-    
-    func prepare(
-        _ request: DeliveryRequest,
-        completion: @escaping (Result<PreparedPlayback, Error>) -> Void
-    ) {
-        // Identity of the work, not of the tap. Two taps on the same video ask
-        // for exactly the same bytes.
-        let key = request.video.url.absoluteString + "|" + request.audio.url.absoluteString
-
-        lock.lock()
-               openSolvedStreams(request: request, key: key, completion: completion)
-    }
-
-
-        // A genuinely different video: stop the old one before starting.
-        if let previous = previous {
-            AppLog.player("composition: superseding the previous attempt")
-            for id in previous.ids {
-                LegacyLoopbackServer.shared.withdraw(id)
-            }
-            for waiter in previous.waiters {
-                waiter(.failure(StreamDeliveryError.noStream))
-            }
-        }
-
-        let info = request.info
-        let headers = client.streamHeaders(visitorData: info.visitorData)
-        let videoURL = client.directURL(baseURL: request.video.url, poToken: nil)
-        let audioURL = client.directURL(baseURL: request.audio.url, poToken: nil)
 
         AppLog.player(
             "composition: video itag \(request.video.itag)"
-                + " \(request.video.qualityLabel ?? "?") \(request.video.codecs)"
-                + " \(request.video.contentLength / 1_048_576) MB,"
-                + " audio itag \(request.audio.itag)"
-                + " \(request.audio.contentLength / 1_048_576) MB"
+            + " \(request.video.qualityLabel ?? "?") \(request.video.codecs)"
+            + " \(request.video.contentLength / 1_048_576) MB,"
+            + " audio itag \(request.audio.itag)"
+            + " \(request.audio.contentLength / 1_048_576) MB"
         )
-        // Served from a loopback HTTP server, not a resource loader.
-        // AVMutableComposition refuses to compose a resource-loader-backed
-        // asset: the tracks load and then insertTimeRange fails with
-        // -11801 / -12786 even with the whole stream fetched. An ordinary
-        // http://127.0.0.1/… URL is a real, randomly addressable asset.
+
         let id = UUID().uuidString
         let videoID = "\(id)-v"
         let audioID = "\(id)-a"
+
         guard let videoLocal = LegacyLoopbackServer.shared.publish(
             LegacyLoopbackServer.Stream(
                 url: videoURL,
@@ -137,19 +107,6 @@ final class CompositionDelivery: StreamDelivery {
         lock.unlock()
 
         #if LEGACY_IOS9
-        // Hand the server the index before anything tries to play.
-        //
-        // AVFoundation builds its own index by walking every fragment header —
-        // measured at ~174 seeks and ~40 s, almost all of it round-trip latency.
-        // Those offsets are already known: `sidx` is parsed for the HLS path in
-        // 0.4 s and lists all 149 video and 85 audio segments. Fetching their
-        // headers up front, in parallel, makes the walk hit memory instead of
-        // the network — and pulls about 1 MB where the walk pulled 48 MB.
-        //
-        // The plain-playback probe that used to run here is retired: it answered
-        // its question (plain playback stalls too, so composition was never the
-        // sole cause) and every run since cost a flat 20 s timeout that
-        // composition waited on — most of the 33.7 s measured on the device.
         Self.afterPriming = {
             Self.startBuild(
                 videoLocal: videoLocal,
@@ -163,10 +120,7 @@ final class CompositionDelivery: StreamDelivery {
                 completion: completion
             )
         }
-        // Off the main thread: priming blocks on its fetches, and `prepare` can
-        // be called from the main queue. The watchdog would have caught it, but
-        // a frozen UI during "Resolving stream…" is exactly the symptom being
-        // fixed here.
+
         DispatchQueue.global(qos: .userInitiated).async {
             Self.primeIndex(
                 videoID: videoID,
@@ -181,7 +135,6 @@ final class CompositionDelivery: StreamDelivery {
                 Self.afterPriming()
             }
         }
-
         #else
         Self.startBuild(
             videoLocal: videoLocal,
@@ -196,6 +149,38 @@ final class CompositionDelivery: StreamDelivery {
         )
         #endif
     }
+
+    func prepare(
+        _ request: DeliveryRequest,
+        completion: @escaping (Result<PreparedPlayback, Error>) -> Void
+    ) {
+        let key = request.video.url.absoluteString + "|" + request.audio.url.absoluteString
+
+        lock.lock()
+        if var running = attempt, running.key == key {
+            running.waiters.append(completion)
+            attempt = running
+            let waiting = running.waiters.count
+            lock.unlock()
+            AppLog.player("composition: joined the attempt in flight (\(waiting) waiting)")
+            return
+        }
+        let previous = attempt
+        lock.unlock()
+
+        if let previous = previous {
+            AppLog.player("composition: superseding the previous attempt")
+            for id in previous.ids {
+                LegacyLoopbackServer.shared.withdraw(id)
+            }
+            for waiter in previous.waiters {
+                waiter(.failure(StreamDeliveryError.noStream))
+            }
+        }
+
+        openSolvedStreams(request: request, key: key, completion: completion)
+    }
+
 
     // swiftlint:disable:next function_parameter_count
     private static func startBuild(
