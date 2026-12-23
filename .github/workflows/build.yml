@@ -43,9 +43,9 @@ jobs:
           SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
 
-          sed -i '' 's/mapfile -t \([A-Za-z0-9_]*\) < <(\([^)]*\))/\1=(); while IFS= read -r line; do \1+=("$line"); done < <(\2)/g' scripts/legacy/build.sh
-          grep -v "LocalMediaServer" scripts/legacy/excluded-sources.txt > scripts/legacy/excluded-sources.tmp || true
-          mv scripts/legacy/excluded-sources.tmp scripts/legacy/excluded-sources.txt
+          sed -i '' 's/mapfile -t EXCLUDED < <(\(.*\))/EXCLUDED=(); while IFS= read -r line; do EXCLUDED+=("$line"); done < <(\1)/' scripts/legacy/build.sh
+          sed -i '' 's/mapfile -t ALL < <(\(.*\))/ALL=(); while IFS= read -r line; do ALL+=("$line"); done < <(\1)/' scripts/legacy/build.sh
+          sed -i '' 's/"\${EXCLUDED\[@\]}"/${EXCLUDED[@]+"${EXCLUDED[@]}"}/g' scripts/legacy/build.sh
 
           chmod +x scripts/legacy/*.sh
 
