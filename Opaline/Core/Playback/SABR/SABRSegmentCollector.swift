@@ -132,14 +132,18 @@ final class SABRSegmentCollector {
 
     /// Records a header, and claims the response for the first one that is the
     /// format this request is about.
-    private func noteHeader(_ payload: Data) {
+        private func noteHeader(_ payload: Data) {
         let fields = Protobuf.parse(payload)
         guard let header = MediaHeader(payload) else {
             return
         }
-      let id = Int(fields.number(1) ?? 0)
-
+        let id = Int(fields.number(1) ?? 0)
         headers[id] = header
+
+        if !request.isInit && wantedHeaderId == nil {
+            AppLog.hls("sabr \(label) candidate header: itag=\(header.itag) init=\(header.isInit) seq=\(header.sequence) startMs=\(header.startMs) xtags=\(header.xtags ?? "-")")
+        }
+
         // The itag alone does not name a track: every dub of a video carries
         // the same one, and only `xtags` tells them apart. A response can hold
         // several of them, so claiming the first matching itag is how a
