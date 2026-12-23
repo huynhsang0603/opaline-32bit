@@ -147,7 +147,7 @@ extension WatchViewController {
         // Use safe area for leading so content respects rounded corners in iPhone landscape.
         // In portrait there is no horizontal safe area inset so this is equivalent to
         // view.leadingAnchor on both iPhone and iPad.
-        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: safe.leadingAnchor)
+       playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
         playerAspectConstraint = pc.heightAnchor.constraint(
@@ -498,17 +498,22 @@ extension WatchViewController {
             applyTopOffset(0)
             return
         }
-        let navBarBottom = navBar.convert(
+               let navBarBottom = navBar.convert(
             CGPoint(x: 0, y: navBar.bounds.height),
             to: view
         ).y
         #if LEGACY_IOS9
-        applyTopOffset(max(0, navBarBottom))
+        let statusHeight = UIApplication.shared.isStatusBarHidden
+            ? 0
+            : UIApplication.shared.statusBarFrame.height
+        let minBarBottom = statusHeight + navBar.bounds.height
+        applyTopOffset(max(navBarBottom, minBarBottom))
         #else
         let safeTop = view.safeAreaInsets.top
             - additionalSafeAreaInsets.top
         applyTopOffset(max(0, navBarBottom - safeTop))
         #endif
+
     }
 
 
