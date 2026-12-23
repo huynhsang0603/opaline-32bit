@@ -75,7 +75,7 @@ final class SABRDelivery: StreamDelivery {
     ) {
         self.client = client
         self.transport = transport
-        identity = SABRIdentity(client: client, poToken: poToken)
+        identity = SABRIdentity(client: client, poToken: poToken, nonce: nonce
     }
 
     /// `videoPlaybackUstreamerConfig` arrives web-safe base64 and unpadded.
