@@ -267,7 +267,7 @@ final class CompositionDelivery: StreamDelivery {
                 end: Int64(format.indexRangeEnd)
             ), let segments = HLSGenerator.parseSidx(data: index) else {
                 AppLog.player("prime: no sidx for \(id.suffix(2)), falling back to the walk")
-               continue
+              return
             }
             // Only the head of each segment: the `moof` box, not its media.
             //
