@@ -1,4 +1,4 @@
-name: Extract Xcode 13.2.1 Toolchain
+name: Build Opaline
 
 on:
   workflow_dispatch:
@@ -7,58 +7,119 @@ permissions:
   contents: write
 
 jobs:
-  extract:
+  build:
     runs-on: macos-15-intel
     steps:
-      - name: Free up disk space
-        run: |
-          sudo rm -rf /Applications/Xcode_14*.app /Applications/Xcode_15*.app /Applications/Xcode_16*.app
-          df -h
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Download & Expand Xcode 13.2.1
+      - name: Install ldid (precompiled binary)
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64" -o "$HOME/bin/ldid"
+          chmod +x "$HOME/bin/ldid"
+          file "$HOME/bin/ldid"
+          echo "$HOME/bin" >> $GITHUB_PATH
+          "$HOME/bin/ldid" 2>&1 | head -n 1 || true
+
+      - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
         env:
-          FULL_COOKIE: ${{ secrets.APPLE_COOKIE }}
+          GH_TOKEN: ${{ secrets.TOOLCHAIN_TOKEN }}
         run: |
-          curl -L "https://download.developer.apple.com/Developer_Tools/Xcode_13.2.1/Xcode_13.2.1.xip" \
-            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" \
-            -H "Cookie: $FULL_COOKIE" \
-            -o Xcode_13.2.1.xip
+          mkdir -p "$HOME/toolchain" "$HOME/sdks"
+          gh release download v13.2.1 \
+            --repo huynhsang0603/xcode-12 \
+            -p "*.tar.xz"
+          tar -xJf XcodeDefault-13.2.1-ios.tar.xz -C "$HOME/toolchain/"
+          tar -xJf iPhoneOS15.2.sdk.tar.xz -C "$HOME/sdks/"
+          rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
 
-          FILE_SIZE=$(stat -f%z Xcode_13.2.1.xip)
-          echo "Downloaded: $FILE_SIZE bytes"
-          if [ "$FILE_SIZE" -lt 9000000000 ]; then
-            echo "Cookie hết hạn hoặc không hợp lệ!"
-            exit 1
+      - name: Build Opaline for armv7 & arm64
+        run: |
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
+          printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done\nexec "$@"\n' > "$HOME/bin/stdbuf"
+          chmod +x "$HOME/bin/nproc" "$HOME/bin/stdbuf"
+
+          ls -la "$HOME/sdks"
+          SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true)
+          if [ -z "$SDK_PATH" ] || [ ! -d "$SDK_PATH" ]; then
+            SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          fi
+          echo "Using SDK at: $SDK_PATH"
+
+          python3 -c '
+          import re
+          with open("scripts/legacy/build.sh", "r") as f:
+              txt = f.read()
+          txt = re.sub(
+              r"mapfile -t (\w+) < <\(([^)]+)\)",
+              r"\1=(); while IFS= read -r line; do \1+=(\"$line\"); done < <(\2)",
+              txt
+          )
+          with open("scripts/legacy/build.sh", "w") as f:
+              f.write(txt)
+          '
+
+          chmod +x scripts/legacy/*.sh
+
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$SDK_PATH" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="armv7-apple-ios9.3" \
+          BUILD="$HOME/build-armv7" \
+          bash ./scripts/legacy/build.sh
+
+          SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+          SDK="$SDK_PATH" \
+          MODE="wmo" \
+          OPT="-Osize" \
+          TARGET="arm64-apple-ios9.3" \
+          BUILD="$HOME/build-arm64" \
+          bash ./scripts/legacy/build.sh
+
+      - name: Merge Universal Binary & Embed Swift Runtime
+        run: |
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+          SWIFT_LIB="$HOME/toolchain/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+
+          lipo -create \
+            "$HOME/build-armv7/Opaline" \
+            "$HOME/build-arm64/Opaline" \
+            -output "$APP_DIR/Opaline"
+          lipo -info "$APP_DIR/Opaline"
+
+          if [ ! -f "$APP_DIR/Info.plist" ]; then
+            PLIST_SRC=$(find . -maxdepth 3 -name "Info.plist" | head -n 1)
+            [ -n "$PLIST_SRC" ] && cp "$PLIST_SRC" "$APP_DIR/Info.plist"
           fi
 
-          xip --expand Xcode_13.2.1.xip
-          rm -f Xcode_13.2.1.xip
+          mkdir -p "$APP_DIR/Frameworks"
+          for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
+            if [ -f "$SWIFT_LIB/$lib" ]; then
+              cp -f "$SWIFT_LIB/$lib" "$APP_DIR/Frameworks/"
+              ldid -S "$APP_DIR/Frameworks/$lib"
+            fi
+          done
 
-          mkdir -p export
-          mv Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain export/
-          # Dùng cp -RL để lấy toàn bộ ruột thư mục gốc của SDK thay vì symlink rỗng
-          cp -RL Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS15.2.sdk export/
+          ldid -S "$APP_DIR/Opaline"
 
-          # Dọn Xcode.app ngay để giải phóng ổ cứng trước khi nén
-          rm -rf Xcode.app
+      - name: Package IPA & DEB
+        run: |
+          mkdir -p artifacts Payload deb_build/Applications
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+          cp -R "$APP_DIR" Payload/
+          zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
+          cp -R "$APP_DIR" deb_build/Applications/
+          echo "2.0" > debian-binary
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > control
+          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control
+          COPYFILE_DISABLE=1 tar -czf data.tar.gz -C deb_build ./Applications
+          ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.gz
+          ls -lh artifacts/
 
-          cd export
-          rm -rf XcodeDefault.xctoolchain/usr/lib/swift/{macosx,watchos,watchsimulator,appletvos,appletvsimulator}
-          rm -rf XcodeDefault.xctoolchain/usr/lib/swift_static/{macosx,watchos,watchsimulator,appletvos,appletvsimulator}
-
-          # Kiểm tra chắc chắn SDK có đủ file bên trong trước khi nén
-          test -f iPhoneOS15.2.sdk/SDKSettings.plist
-
-          tar -cJf XcodeDefault-13.2.1-ios.tar.xz XcodeDefault.xctoolchain
-          tar -cJf iPhoneOS15.2.sdk.tar.xz iPhoneOS15.2.sdk
-          ls -lh *.tar.xz
-
-      - name: Upload to Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload Artifacts (.ipa & .deb)
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v13.2.1
-          name: Xcode 13.2.1 iOS Toolchain & SDK
-          overwrite: true
-          files: |
-            export/XcodeDefault-13.2.1-ios.tar.xz
-            export/iPhoneOS15.2.sdk.tar.xz
+          name: Opaline-iOS9-Universal-Build
+          path: artifacts/*
