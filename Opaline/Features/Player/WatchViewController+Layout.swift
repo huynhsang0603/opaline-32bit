@@ -156,6 +156,7 @@ extension WatchViewController {
                 let playerMinHeight = pc.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
         playerMinHeight.priority = UILayoutPriority(999)
         playerMinHeight.isActive = true
+        scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
 
         
 
