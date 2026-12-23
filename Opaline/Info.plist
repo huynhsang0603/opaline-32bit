@@ -11,6 +11,14 @@
 
 	<key>CFBundleIcons</key>
 	<dict>
+	<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIconLight</string>
+			</array>
+		</dict>
+
 		<key>CFBundleAlternateIcons</key>
 		<dict>
 			<key>AppIconLight</key>
@@ -53,6 +61,14 @@
 	</dict>
 	<key>CFBundleIcons~ipad</key>
 	<dict>
+			<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIconLight</string>
+			</array>
+		</dict>
+
 		<key>CFBundleAlternateIcons</key>
 		<dict>
 			<key>AppIconLight</key>
