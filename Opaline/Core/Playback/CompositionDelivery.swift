@@ -256,10 +256,10 @@ final class CompositionDelivery: StreamDelivery {
                 let pairs = [
             (videoID, video, videoURL), (audioID, audio, audioURL),
         ]
-        DispatchQueue.concurrentPerform}(iterations: pairs.count) { idx in
+        DispatchQueue.concurrentPerform(iterations: pairs.count) { idx in
             let (id, format, url) = pairs[idx]
 
-            guard format.indexRangeEnd > format.indexRangeStart else { continue }
+            guard format.indexRangeEnd > format.indexRangeStart else { return }
             guard let index = fetchRange(
                 url: url,
                 headers: headers,
@@ -298,7 +298,7 @@ final class CompositionDelivery: StreamDelivery {
                 url: url, headers: headers, start: 0, end: Int64(format.initRangeEnd)
             ), let config = LegacyProgressiveRemux.parseInit(initData) else {
                 AppLog.player("remux: no init segment for \(id.suffix(2)), serving raw")
-                return
+                continue
             }
             let fragments = LegacyLoopbackServer.shared.primedData(id)
             var samples: [LegacyProgressiveRemux.Sample] = []
