@@ -1,4 +1,4 @@
-name: Build Opaline
+name: Build Opaline DEB
 
 on:
   workflow_dispatch:
