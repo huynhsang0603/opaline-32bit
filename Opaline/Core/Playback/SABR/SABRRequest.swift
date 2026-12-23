@@ -15,6 +15,7 @@ struct SABRBufferedRange {
     let startSequence: Int
     let endSequence: Int
     let timescale: Int
+    let nonce: String
 }
 
 /// Who a SABR session streams as. Held per session rather than globally: a
