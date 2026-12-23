@@ -239,7 +239,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             else { return }
             let auth = AuthViewController()
             auth.onAuthorized = { [weak self] in
-                root.dismiss(animated: true)
+                root.dismiss(animated: false)
                 UserProfileStore.shared.load()
                 self?.window?.rootViewController = self?.makeMain(
                     dependencies: self?.dependencies ?? AppDependencies.live()
