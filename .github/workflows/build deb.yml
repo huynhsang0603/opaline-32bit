@@ -142,8 +142,9 @@ jobs:
           printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > deb_build/DEBIAN/control
           printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > deb_build/DEBIAN/postinst
           chmod 0755 deb_build/DEBIAN/postinst
-          dpkg-deb -Zxz -b deb_build artifacts/Opaline-Legacy-iOS9-Universal.deb
+          dpkg-deb -Zgzip -b deb_build artifacts/Opaline-Legacy-iOS9-Universal.deb
           ls -lh artifacts/
+
 
 
       - name: Upload Artifacts (.deb)
