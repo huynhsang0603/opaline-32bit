@@ -102,7 +102,13 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))}
         }
     }
 
-    private func loadSolverHTML(completion: @escaping (String?) -> Void) {
+           private func loadSolverHTML(completion: @escaping (String?) -> Void) {
+        if let path = Bundle.main.path(forResource: "challenge_solver", ofType: "html"),
+           let bundled = try? String(contentsOfFile: path, encoding: .utf8),
+           bundled.contains("mintPOToken") {
+            completion(bundled)
+            return
+        }
         if let saved = UserDefaults.standard.string(forKey: "yt_po_solver_html"), saved.contains("mintPOToken") {
             completion(saved)
             return
@@ -117,6 +123,7 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))}
             }
         }.resume()
     }
+
 
    func webView(_ webView: UIWebView, shouldStartLoadWith request: URLRequest, navigationType: UIWebView.NavigationType) -> Bool {
     guard let u = request.url?.absoluteString else { return true }
