@@ -1,0 +1,155 @@
+name: Build Opaline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ldid (precompiled binary)
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64" -o "$HOME/bin/ldid"
+          chmod +x "$HOME/bin/ldid"
+          file "$HOME/bin/ldid"
+          echo "$HOME/bin" >> $GITHUB_PATH
+          "$HOME/bin/ldid" 2>&1 | head -n 1 || true
+
+      - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
+        env:
+          GH_TOKEN: ${{ secrets.TOOLCHAIN_TOKEN }}
+        run: |
+          mkdir -p "$HOME/toolchain" "$HOME/sdks"
+          gh release download v13.2.1 \
+            --repo huynhsang0603/xcode-12 \
+            -p "*.tar.xz"
+          tar -xJf XcodeDefault-13.2.1-ios.tar.xz -C "$HOME/toolchain/"
+          tar -xJf iPhoneOS15.2.sdk.tar.xz -C "$HOME/sdks/"
+          rm -f XcodeDefault-13.2.1-ios.tar.xz iPhoneOS15.2.sdk.tar.xz
+
+      - name: Build Opaline for armv7 & arm64
+        run: |
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
+          printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done\nexec "$@"\n' > "$HOME/bin/stdbuf"
+          chmod +x "$HOME/bin/nproc" "$HOME/bin/stdbuf"
+
+          SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
+          echo "Using SDK at: $SDK_PATH"
+
+          sed -i '' 's/mapfile -t EXCLUDED < <(\(.*\))/EXCLUDED=(); while IFS= read -r line; do EXCLUDED+=("$line"); done < <(\1)/' scripts/legacy/build.sh
+          sed -i '' 's/mapfile -t ALL < <(\(.*\))/ALL=(); while IFS= read -r line; do ALL+=("$line"); done < <(\1)/' scripts/legacy/build.sh
+          sed -i '' 's/"\${EXCLUDED\[@\]}"/${EXCLUDED[@]+"${EXCLUDED[@]}"}/g' scripts/legacy/build.sh
+
+          python3 -c '
+          import glob, re
+          pattern = re.compile(r"\b((?:if|guard|while)\b[^\{\n]*?\b(?:let|var)\s+)([A-Za-z_][A-Za-z0-9_]*)(\s*(?:,|\belse\b|\{))")
+          for path in glob.glob("Opaline/**/*.swift", recursive=True):
+              with open(path, "r", encoding="utf-8") as f:
+                  src = f.read()
+              new_src = src
+              while True:
+                  updated = pattern.sub(r"\1\2 = \2\3", new_src)
+                  if updated == new_src:
+                      break
+                  new_src = updated
+              if new_src != src:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(new_src)
+                  print("Patched Swift 5.5 binding:", path)
+          '
+
+          chmod +x scripts/legacy/*.sh
+
+          for ARCH in armv7 arm64; do
+            if ! SWIFTC="$HOME/toolchain/XcodeDefault.xctoolchain/usr/bin/swiftc" \
+              SDK="$SDK_PATH" MODE="wmo" OPT="-Osize" \
+              TARGET="${ARCH}-apple-ios9.3" BUILD="$HOME/build-${ARCH}" \
+              bash ./scripts/legacy/build.sh; then
+              echo "=== COMPILER ERRORS ==="
+              grep -n "error:" "$HOME/legacy-ios9/logs/build-latest.log" | head -n 40 || true
+              exit 1
+            fi
+          done
+
+      - name: Merge Universal Binary & Embed Swift Runtime
+        run: |
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+
+          lipo -create \
+            "$HOME/build-armv7/Opaline" \
+            "$HOME/build-arm64/Opaline" \
+            -output "$APP_DIR/Opaline"
+          chmod 0755 "$APP_DIR/Opaline"
+          lipo -info "$APP_DIR/Opaline"
+
+          cp -f Opaline/Info.plist "$APP_DIR/Info.plist"
+          cp -f Opaline/AltIcons/*.png "$APP_DIR/"
+          sips -z 120 120 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x.png"
+          sips -z 180 180 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@3x.png"
+          sips -z 152 152 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad.png"
+          find "$APP_DIR" -maxdepth 1 -name "AppIcon*.png" ! -name "AppIconLight*" -delete
+
+          mkdir -p "$APP_DIR/Frameworks"
+          SWIFT_LIB=$(find -L "$HOME/toolchain" -path "*/iphoneos/*" -name "libswiftAVFoundation.dylib" | head -n 1 | xargs dirname)
+          python3 -c '
+          import os, re, shutil, subprocess
+
+          app = os.environ["APP_DIR"] + "/Opaline"
+          slib = os.environ["SWIFT_LIB"]
+          fdir = os.environ["APP_DIR"] + "/Frameworks"
+
+          seen, queue = set(), [app]
+          while queue:
+              target = queue.pop(0)
+              out = subprocess.check_output(["otool", "-L", target], text=True)
+              for m in re.findall(r"@rpath/(libswift[^\s]+\.dylib)", out):
+                  if m not in seen and os.path.exists(os.path.join(slib, m)):
+                      seen.add(m)
+                      src = os.path.join(slib, m)
+                      dst = os.path.join(fdir, m)
+                      info = subprocess.check_output(["lipo", "-info", src], text=True)
+                      archs = [a for a in ["armv7", "arm64"] if a in info]
+                      if len(archs) >= 1 and "Non-fat" not in info:
+                          subprocess.run(["lipo", src] + sum([["-extract", a] for a in archs], []) + ["-output", dst], check=True)
+                      else:
+                          shutil.copy2(src, dst)
+                      os.chmod(dst, 0o755)
+                      subprocess.run(["strip", "-x", dst], check=False)
+                      subprocess.run(["ldid", "-S", dst], check=False)
+                      queue.append(dst)
+          print("Embedded Swift dylibs:", len(seen), sorted(seen))
+          ' APP_DIR="$APP_DIR" SWIFT_LIB="$SWIFT_LIB"
+
+          strip -x "$APP_DIR/Opaline" 2>/dev/null || true
+          install_name_tool -add_rpath "@executable_path/Frameworks" "$APP_DIR/Opaline" 2>/dev/null || true
+          chmod 0755 "$APP_DIR/Opaline"
+          ldid -Sscripts/legacy/Opaline.entitlements "$APP_DIR/Opaline"
+
+      - name: Package IPA & DEB
+        run: |
+          mkdir -p artifacts Payload deb_build/Applications
+          APP_DIR="$HOME/build-armv7/staging/Opaline.app"
+          cp -R "$APP_DIR" Payload/
+          zip -qr artifacts/Opaline-Legacy-iOS9-Universal.ipa Payload
+          cp -R "$APP_DIR" deb_build/Applications/
+          echo "2.0" > debian-binary
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > control
+          printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > postinst
+          chmod 0755 postinst
+          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control ./postinst
+          COPYFILE_DISABLE=1 XZ_OPT=-9 tar -cJf data.tar.xz -C deb_build ./Applications
+          ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.xz
+          ls -lh artifacts/
+
+      - name: Upload Artifacts (.ipa & .deb)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Opaline-iOS9-Universal-Build
+          path: artifacts/*
