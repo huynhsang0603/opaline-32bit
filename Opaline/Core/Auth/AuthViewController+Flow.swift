@@ -5,12 +5,21 @@ extension AuthViewController {
     func startAuth() {
         OAuthClient.shared.requestDeviceCode { [weak self] result in
             DispatchQueue.main.async {
-                switch result {
+                              switch result {
+                case .success:
+                    OAuthClient.shared.isAnonymous = false
+                    UserProfileStore.shared.load()
+                    if let presented = self?.presentedViewController {
+                        presented.dismiss(animated: false) {
+                            self?.onAuthorized?()
+                        }
+                    } else {
+                        self?.onAuthorized?()
+                    }
                 case .failure(let error):
                     self?.handleAuthFailure(error)
-                case .success(let code):
-                    self?.handleDeviceCode(code)
                 }
+
             }
         }
     }
