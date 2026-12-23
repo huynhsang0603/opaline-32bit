@@ -1,6 +1,5 @@
 import Foundation
 import UIKit
-import UIWebViewDelegate
 
 protocol PoTokenProvider: AnyObject {
     func fetchSessionToken(
@@ -11,7 +10,7 @@ protocol PoTokenProvider: AnyObject {
     func invalidateToken(identifier: String)
 }
 
-final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegate {
+final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     enum ProviderError: Error {
         case notReady
         case badResponse
@@ -21,7 +20,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
 
     private let reqKey = "O43z0dpjhgX20SCx4KAo"
     private let apiKey = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
-    private let solverURL = "https://raw.githubusercontent.com/huynhsang0603/YTlite/refs/heads/main/solver/challenge_solver.html"
+    private let solverURL = "https://raw.githubusercontent.com/huynhsang0603/opaline-32bit/refs/heads/legacy/ios9-integration/solver/challenge_solver.html"
 
     private var webView: UIWebView?
     private var isBooting = false
@@ -74,7 +73,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
         lock.unlock()
     }
 
-    private func enqueueMint(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
+    private funcwaiters append(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
         if isReady, let exp = renewAt, exp > Date() {
             mintNow(binding: binding, key: key, completion: completion)
             return
@@ -102,7 +101,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, WKNavigationDelegat
 wv.delegate = self
 UIApplication.shared.keyWindow?.addSubview(wv)
 self.webView = wv
-wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
+wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))}
 
             }
         }
@@ -154,7 +153,9 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
             }
             let script = (parts[1] as? [String])?.first(where: { !$0.isEmpty }) ?? (parts[1] as? String) ?? ""
             DispatchQueue.main.async {
-                self.webView?.evaluateJavaScript(script) { _, _ in
+               _ = self.webView?.stringByEvaluatingJavaScript(from: script)
+_ = self.webView?.stringByEvaluatingJavaScript(from: "runBotguardChallenge(\(self.jsonLit(program)), \(self.jsonLit(globalName)))")
+
                     let js = "runBotguardChallenge(\(self.jsonLit(program)), \(self.jsonLit(globalName)))"
                     self.webView?.evaluateJavaScript(js, completionHandler: nil)
                 }
@@ -182,7 +183,10 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
 
     private func mintNow(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
         let js = "mintPOToken(\(jsonLit(binding)))"
-        webView?.evaluateJavaScript(js) { [weak self] val, _ in
+        let tok = webView?.stringByEvaluatingJavaScript(from: "mintPOToken(\(jsonLit(binding)))") ?? ""
+if !tok.isEmpty { storeCached(tok, for: key); completion(.success(tok)) }
+else { completion(.failure(ProviderError.notReady)) }
+
             if let tok = val as? String, !tok.isEmpty {
                 AppLog.poToken("on-device minted pot len=\(tok.count)")
                 self?.storeCached(tok, for: key)
@@ -196,9 +200,7 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
     private func flushWaiters() {
         let pending = waiters
         waiters.removeAll()
-        for (binding, cb) in pending {
-            mintNow(binding: binding, key: "TVHTML5|\(binding)", completion: cb)
-        }
+       for item in pending { mintNow(binding: item.binding, key: item.key, completion: item.cb) }
     }
 
     private func failAllWaiters(_ error: Error) {
@@ -206,7 +208,7 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
         isReady = false
         let pending = waiters
         waiters.removeAll()
-        pending.forEach { $0.1(.failure(error)) }
+        pending.forEach {$0.cb(.failure(error)) }
     }
 
     private func descramble(_ scrambled: String) -> [Any]? {
