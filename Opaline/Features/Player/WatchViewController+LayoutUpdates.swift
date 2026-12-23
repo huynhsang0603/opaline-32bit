@@ -94,7 +94,7 @@ extension WatchViewController {
         sidebarBottomConstraint?.isActive = true
         sidebarWidthConstraint?.isActive = true
         sidebarContainer.isHidden = false
-                playerAspectConstraint?.priority = UILayoutPriority(999)
+               )
 
         playerTrailingConstraint?.isActive = false
         playerToSidebarConstraint?.isActive = true
