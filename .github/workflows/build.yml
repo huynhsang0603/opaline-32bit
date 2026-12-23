@@ -74,7 +74,12 @@ jobs:
             SDK="$SDK_PATH" MODE="wmo" OPT="-Osize" \
             TARGET="${ARCH}-apple-ios9.3" BUILD="$HOME/build-${ARCH}" \
             bash ./scripts/legacy/build.sh
+           echo "=== COMPILER ERRORS ==="
+           grep -n "error:" /Users/runner/legacy-ios9/logs/build-latest.log | head -n 40
+           exit 1
+          }
           done
+          
 
       - name: Merge Universal Binary & Embed Swift Runtime
         run: |
