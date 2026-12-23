@@ -133,7 +133,7 @@ final class SABRFetcher {
         collector.append(chunk)
     }
 
-        private func finish(
+            private func finish(
         _ result: Result<HTTPResponse, Error>,
         collector: SABRSegmentCollector,
         retryCount: Int,
@@ -141,22 +141,44 @@ final class SABRFetcher {
         completion: @escaping (Result<Data, Error>) -> Void
     ) {
         apply(collector.policy)
-                if let newURL = collector.redirectURL {
-        lock.lock()
-        currentURL = newURL
-        lock.unlock()
-    }
-
-                if let newURL = collector.redirectURL {
-            let signedRedirect = SABRDelivery.televisionParams(newURL, cpn: SABRDelivery.sharedNonce(for: identity))
+        if let range = collector.deliveredRange {
+            lock.lock()
+            lastSegment[collector.request.format.itag] = range
+            lock.unlock()
+        }
+        if let newURL = collector.redirectURL {
+            let signedRedirect = SABRDelivery.televisionParams(newURL, cpn: identity.nonce)
             SABRDelivery.solvingThrottle(signedRedirect) { [weak self] solvedURL in
                 guard let self = self else { return }
                 self.lock.lock()
                 self.currentURL = solvedURL
                 self.lock.unlock()
+                self.completeFinish(
+                    result,
+                    collector: collector,
+                    retryCount: retryCount,
+                    started: started,
+                    completion: completion
+                )
             }
+            return
         }
+        completeFinish(
+            result,
+            collector: collector,
+            retryCount: retryCount,
+            started: started,
+            completion: completion
+        )
+    }
 
+    private func completeFinish(
+        _ result: Result<HTTPResponse, Error>,
+        collector: SABRSegmentCollector,
+        retryCount: Int,
+        started: Date,
+        completion: @escaping (Result<Data, Error>) -> Void
+    ) {
         if case .failure(let error) = result, !collector.isDone {
             completion(.failure(error))
             return
@@ -170,8 +192,7 @@ final class SABRFetcher {
             return
         }
         guard let data = collector.segment else {
-                if retryCount < 3, (collector.policy?.playbackCookie != nil || collector.redirectURL != nil) {
-
+            if retryCount < 3, (collector.policy?.playbackCookie != nil || collector.redirectURL != nil) {
                 let wait = Double(collector.policy?.backoffMs ?? 0) / 1_000
                 DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + wait) { [weak self] in
                     self?.send(collector.request, retryCount: retryCount + 1, completion: completion)
@@ -186,6 +207,7 @@ final class SABRFetcher {
         AppLog.hls("sabr \(collector.label) -> \(data.count) B of \(collector.received) B in \(ms) ms")
         completion(.success(data))
     }
+
 
 
     private func apply(_ policy: SABRPolicy?) {
