@@ -73,11 +73,14 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         lock.unlock()
     }
 
-    private funcwaiters append(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
+        private func enqueueMint(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
         if isReady, let exp = renewAt, exp > Date() {
-            mintNow(binding: binding, key: key, completion: completion)
-            return
+            mintNow(binding: binding, key: key, completion: completion); return
         }
+        waiters.append((binding: binding, key: key, cb: completion))
+        if !isBooting { bootWebView() }
+    }
+
         waiters.append((binding, { [weak self] res in
             if case .success(let tok) = res { self?.storeCached(tok, for: key) }
             completion(res)
@@ -101,7 +104,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
 wv.delegate = self
 UIApplication.shared.keyWindow?.addSubview(wv)
 self.webView = wv
-wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))}
+wv.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))}
 
             }
         }
@@ -156,9 +159,7 @@ wv.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))}
                _ = self.webView?.stringByEvaluatingJavaScript(from: script)
 _ = self.webView?.stringByEvaluatingJavaScript(from: "runBotguardChallenge(\(self.jsonLit(program)), \(self.jsonLit(globalName)))")
 
-                    let js = "runBotguardChallenge(\(self.jsonLit(program)), \(self.jsonLit(globalName)))"
-                    self.webView?.evaluateJavaScript(js, completionHandler: nil)
-                }
+                   
             }
         }
     }
@@ -182,18 +183,12 @@ _ = self.webView?.stringByEvaluatingJavaScript(from: "runBotguardChallenge(\(sel
 
 
     private func mintNow(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
-        let js = "mintPOToken(\(jsonLit(binding)))"
+       
         let tok = webView?.stringByEvaluatingJavaScript(from: "mintPOToken(\(jsonLit(binding)))") ?? ""
 if !tok.isEmpty { storeCached(tok, for: key); completion(.success(tok)) }
 else { completion(.failure(ProviderError.notReady)) }
 
-            if let tok = val as? String, !tok.isEmpty {
-                AppLog.poToken("on-device minted pot len=\(tok.count)")
-                self?.storeCached(tok, for: key)
-                completion(.success(tok))
-            } else {
-                completion(.failure(ProviderError.notReady))
-            }
+           
         }
     }
 
