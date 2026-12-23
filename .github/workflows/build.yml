@@ -124,7 +124,7 @@ jobs:
           printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > postinst
           chmod 0755 postinst
           COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control ./postinst
-          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control
+          
           COPYFILE_DISABLE=1 tar -czf data.tar.gz -C deb_build ./Applications
           ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.gz
           ls -lh artifacts/
