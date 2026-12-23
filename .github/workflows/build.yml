@@ -43,7 +43,7 @@ jobs:
           SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
 
-          python3 -c '
+                  python3 -c '
           import re, os
           with open("scripts/legacy/build.sh", "r") as f:
               txt = f.read()
@@ -55,14 +55,16 @@ jobs:
           with open("scripts/legacy/build.sh", "w") as f:
               f.write(txt)
 
-          excl_file = "scripts/legacy/excluded-sources.txt"
-          if os.path.exists(excl_file):
-              with open(excl_file, "r") as f:
+          excl = "scripts/legacy/excluded-sources.txt"
+          if os.path.exists(excl):
+              with open(excl, "r") as f:
                   lines = f.readlines()
-              kept = [l for l in lines if not l.strip() or l.strip().startswith("#") or os.path.exists(l.strip())]
-              with open(excl_file, "w") as f:
-                  f.writelines(kept)
+              with open(excl, "w") as f:
+                  f.writelines([l for l in lines if not l.strip() or l.strip().startswith("#") or os.path.exists(l.strip())])
           '
+
+
+       
 
           chmod +x scripts/legacy/*.sh
 
