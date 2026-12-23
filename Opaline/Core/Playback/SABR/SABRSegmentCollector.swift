@@ -137,7 +137,8 @@ final class SABRSegmentCollector {
         guard let header = MediaHeader(payload) else {
             return
         }
-        let id = fields.number(1) ?? 0
+      let id = Int(fields.number(1) ?? 0)
+
         headers[id] = header
         // The itag alone does not name a track: every dub of a video carries
         // the same one, and only `xtags` tells them apart. A response can hold
@@ -201,6 +202,7 @@ final class SABRSegmentCollector {
     }
 
     private func notePolicy(_ fields: [Int: [Protobuf.Value]]) {
-        policy = SABRPolicy(backoffMs: fields.number(4) ?? 0, playbackCookie: fields.data(7))
+       policy = SABRPolicy(backoffMs: Int(fields.number(4) ?? 0), playbackCookie: fields.data(7))
+
     }
 }
