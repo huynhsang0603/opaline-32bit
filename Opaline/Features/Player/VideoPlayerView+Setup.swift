@@ -10,16 +10,6 @@ extension VideoPlayerView {
         playerLayer.videoGravity = .resizeAspect
         layer.addSublayer(playerLayer)
         setupAudioPlaceholder()
-
-
-
-
-    
-    func performSetup() {
-        backgroundColor = .black
-        playerLayer.videoGravity = .resizeAspect
-        layer.addSublayer(playerLayer)
-        setupAudioPlaceholder()
         topGradientLayer.opacity = 0
         bottomGradientLayer.opacity = 0
         layer.addSublayer(topGradientLayer)
