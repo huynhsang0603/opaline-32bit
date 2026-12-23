@@ -24,6 +24,7 @@ struct SABRIdentity {
     /// Which client's session these requests belong to; the bodies carry it in
     /// `streamerContext`.
     let client: PlaybackClient
+    let nonce: String
     /// The proof-of-origin token, already decoded from its web-safe base64. A
     /// television sends it on every request, bound to the same id its `/player`
     /// call named; the anonymous clients send none, which is why they play
