@@ -43,28 +43,9 @@ jobs:
           SDK_PATH=$(find -L "$HOME/sdks" -maxdepth 4 -name "SDKSettings.plist" | head -n 1 | xargs dirname)
           echo "Using SDK at: $SDK_PATH"
 
-                  python3 -c '
-          import re, os
-          with open("scripts/legacy/build.sh", "r") as f:
-              txt = f.read()
-          txt = re.sub(
-              r"mapfile -t (\w+) < <\(([^)]+)\)",
-              r"\1=(); while IFS= read -r line; do \1+=(\"$line\"); done < <(\2)",
-              txt
-          )
-          with open("scripts/legacy/build.sh", "w") as f:
-              f.write(txt)
-
-          excl = "scripts/legacy/excluded-sources.txt"
-          if os.path.exists(excl):
-              with open(excl, "r") as f:
-                  lines = f.readlines()
-              with open(excl, "w") as f:
-                  f.writelines([l for l in lines if not l.strip() or l.strip().startswith("#") or os.path.exists(l.strip())])
-          '
-
-
-       
+          sed -i '' 's/mapfile -t \([A-Za-z0-9_]*\) < <(\([^)]*\))/\1=(); while IFS= read -r line; do \1+=("$line"); done < <(\2)/g' scripts/legacy/build.sh
+          grep -v "LocalMediaServer" scripts/legacy/excluded-sources.txt > scripts/legacy/excluded-sources.tmp || true
+          mv scripts/legacy/excluded-sources.tmp scripts/legacy/excluded-sources.txt
 
           chmod +x scripts/legacy/*.sh
 
@@ -74,7 +55,6 @@ jobs:
             TARGET="${ARCH}-apple-ios9.3" BUILD="$HOME/build-${ARCH}" \
             bash ./scripts/legacy/build.sh
           done
-
 
       - name: Merge Universal Binary & Embed Swift Runtime
         run: |
