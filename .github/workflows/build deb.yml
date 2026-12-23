@@ -135,17 +135,16 @@ jobs:
 
       - name: Package DEB
         run: |
-          mkdir -p artifacts deb_build/Applications
+          brew install dpkg
+          mkdir -p artifacts deb_build/DEBIAN deb_build/Applications
           APP_DIR="$HOME/build-armv7/staging/Opaline.app"
           cp -R "$APP_DIR" deb_build/Applications/
-          echo "2.0" > debian-binary
-          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > control
-          printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > postinst
-          chmod 0755 postinst
-          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control ./postinst
-          COPYFILE_DISABLE=1 XZ_OPT=-9 tar -cJf data.tar.xz -C deb_build ./Applications
-          ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.xz
+          printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > deb_build/DEBIAN/control
+          printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > deb_build/DEBIAN/postinst
+          chmod 0755 deb_build/DEBIAN/postinst
+          dpkg-deb -Zgzip -b deb_build artifacts/Opaline-Legacy-iOS9-Universal.deb
           ls -lh artifacts/
+
 
       - name: Upload Artifacts (.deb)
         uses: actions/upload-artifact@v4
