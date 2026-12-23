@@ -147,11 +147,16 @@ final class SABRFetcher {
         lock.unlock()
     }
 
-        if let range = collector.deliveredRange {
-            lock.lock()
-            lastSegment[collector.request.format.itag] = range
-            lock.unlock()
+                if let newURL = collector.redirectURL {
+            let signedRedirect = SABRDelivery.televisionParams(newURL, cpn: SABRDelivery.sharedNonce(for: identity))
+            SABRDelivery.solvingThrottle(signedRedirect) { [weak self] solvedURL in
+                guard let self = self else { return }
+                self.lock.lock()
+                self.currentURL = solvedURL
+                self.lock.unlock()
+            }
         }
+
         if case .failure(let error) = result, !collector.isDone {
             completion(.failure(error))
             return
