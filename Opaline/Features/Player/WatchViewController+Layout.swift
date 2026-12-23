@@ -487,45 +487,41 @@ extension WatchViewController {
     /// bar still occupies ~50pt.  We measure the gap between the nav-bar
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
-    func adjustForFloatingNavBar() {
-        // Never measure mid-transition: entering and leaving fullscreen moves
-        // the nav bar and this view in separate layout passes, and a reading
-        // taken between them is a phantom offset the size of the status bar —
-        // it drops the sidebar and everything under the player until the next
-        // pass takes it back.
-       
+       func adjustForFloatingNavBar() {
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
         #if LEGACY_IOS9
-let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
-let barHeight: CGFloat = 44
-let minTop = statusHeight + barHeight
-applyTopOffset(max(navBarBottom, minTop))
-#else
-
+        let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
+        let barHeight: CGFloat = 44
+        let minTop = statusHeight + barHeight
+        if let navBar = navigationController?.navigationBar, !navBar.isHidden {
+            let navBarBottom = navBar.convert(
+                CGPoint(x: 0, y: navBar.bounds.height),
+                to: view
+            ).y
+            applyTopOffset(max(navBarBottom, minTop))
+        } else {
+            applyTopOffset(minTop)
+        }
+        #else
         guard let navBar = navigationController?.navigationBar,
               !navBar.isHidden
         else {
             applyTopOffset(0)
             return
         }
-               let navBarBottom = navBar.convert(
+        let navBarBottom = navBar.convert(
             CGPoint(x: 0, y: navBar.bounds.height),
             to: view
         ).y
-               #if LEGACY_IOS9
-        let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
-        let barHeight = max(navBar.bounds.height, 44)
-        applyTopOffset(max(navBarBottom, statusHeight + barHeight))
-        #else
-
         let safeTop = view.safeAreaInsets.top
             - additionalSafeAreaInsets.top
         applyTopOffset(max(0, navBarBottom - safeTop))
         #endif
-
     }
+
+
 
 
     /// The landscape sidebar hangs off the same safe-area top as the player, so
