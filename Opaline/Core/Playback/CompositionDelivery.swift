@@ -253,9 +253,12 @@ final class CompositionDelivery: StreamDelivery {
             "prime: start — video index \(video.indexRangeStart)-\(video.indexRangeEnd),"
                 + " audio index \(audio.indexRangeStart)-\(audio.indexRangeEnd)"
         )
-        for (id, format, url) in [
+                let pairs = [
             (videoID, video, videoURL), (audioID, audio, audioURL),
-        ] {
+        ]
+        DispatchQueue.concurrentPerform}(iterations: pairs.count) { idx in
+            let (id, format, url) = pairs[idx]
+
             guard format.indexRangeEnd > format.indexRangeStart else { continue }
             guard let index = fetchRange(
                 url: url,
@@ -264,7 +267,7 @@ final class CompositionDelivery: StreamDelivery {
                 end: Int64(format.indexRangeEnd)
             ), let segments = HLSGenerator.parseSidx(data: index) else {
                 AppLog.player("prime: no sidx for \(id.suffix(2)), falling back to the walk")
-                continue
+                return
             }
             // Only the head of each segment: the `moof` box, not its media.
             //
@@ -295,7 +298,7 @@ final class CompositionDelivery: StreamDelivery {
                 url: url, headers: headers, start: 0, end: Int64(format.initRangeEnd)
             ), let config = LegacyProgressiveRemux.parseInit(initData) else {
                 AppLog.player("remux: no init segment for \(id.suffix(2)), serving raw")
-                continue
+                return
             }
             let fragments = LegacyLoopbackServer.shared.primedData(id)
             var samples: [LegacyProgressiveRemux.Sample] = []
@@ -303,7 +306,7 @@ final class CompositionDelivery: StreamDelivery {
             var emptyFragments = 0
             for segment in segments {
                 let origin = mediaBase + segment.offset
-                guard let data = fragments[origin] else { continue }
+                guard let data = fragments[origin] else { return }
                 let batch = LegacyProgressiveRemux.parseFragment(data, moofAt: origin)
                 if batch.isEmpty {
                     // A fragment whose header did not fit in the primed 4 KB, or
@@ -329,7 +332,7 @@ final class CompositionDelivery: StreamDelivery {
                 fragmentsSeen: parsed,
                 fragmentsExpected: segments.count
             ) else {
-                continue
+                return
             }
             LegacyLoopbackServer.shared.attachRemux(remuxed, to: id)
             LegacyPlaybackTimeline.mark("remuxed to progressive (\(id.suffix(2)))")
