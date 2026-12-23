@@ -103,14 +103,17 @@ jobs:
 
 
           mkdir -p "$APP_DIR/Frameworks"
-          for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
-            if [ -f "$SWIFT_LIB/$lib" ]; then
-              cp -f "$SWIFT_LIB/$lib" "$APP_DIR/Frameworks/"
-              ldid -S "$APP_DIR/Frameworks/$lib"
-            fi
+          for src in "$SWIFT_LIB"/libswift*.dylib; do
+          [ -f "$src" ] || continue
+          name=$(basename "$src")
+          cp -f "$src" "$APP_DIR/Frameworks/$name"
+          chmod 0755 "$APP_DIR/Frameworks/$name"
+          ldid -S "$APP_DIR/Frameworks/$name"
           done
+          install_name_tool -add_rpath "@executable_path/Frameworks" "$APP_DIR/Opaline" 2>/dev/null || true
+          chmod 0755 "$APP_DIR/Opaline"
+          ldid -Sscripts/legacy/Opaline.entitlements "$APP_DIR/Opaline"
 
-          ldid -S "$APP_DIR/Opaline"
 
       - name: Package IPA & DEB
         run: |
