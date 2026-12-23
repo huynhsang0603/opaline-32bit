@@ -102,7 +102,7 @@ extension WatchViewController {
         bottomCommentsConstraint?.isActive = true
     }
 
-    func activatePortraitLayout() {
+       func activatePortraitLayout() {
         activateQueueBarSlot(isLandscape: false)
         bottomCommentsConstraint?.isActive = false
         scrollToSidebarConstraint?.isActive = false
@@ -117,6 +117,12 @@ extension WatchViewController {
 
         playerToSidebarConstraint?.isActive = false
         playerTrailingConstraint?.isActive = true
+        #if LEGACY_IOS9
+        automaticallyAdjustsScrollViewInsets = false
+        scrollView.contentInset = .zero
+        scrollView.scrollIndicatorInsets = .zero
+        adjustForFloatingNavBar()
+        #endif
         moveRelatedCollection(toLandscape: false)
         // Force multi-line labels to re-wrap at the new (wider) portrait width.
         metaLabel.invalidateIntrinsicContentSize()
