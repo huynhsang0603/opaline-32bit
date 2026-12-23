@@ -91,12 +91,16 @@ jobs:
             "$HOME/build-armv7/Opaline" \
             "$HOME/build-arm64/Opaline" \
             -output "$APP_DIR/Opaline"
+            chmod 0755 "$APP_DIR/Opaline"
+
           lipo -info "$APP_DIR/Opaline"
 
-          if [ ! -f "$APP_DIR/Info.plist" ]; then
-            PLIST_SRC=$(find . -maxdepth 3 -name "Info.plist" | head -n 1)
-            [ -n "$PLIST_SRC" ] && cp "$PLIST_SRC" "$APP_DIR/Info.plist"
-          fi
+          cp -f Opaline/Info.plist "$APP_DIR/Info.plist"
+          cp -f Opaline/AltIcons/*.png "$APP_DIR/"
+          sips -z 120 120 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x.png"
+          sips -z 180 180 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@3x.png"
+          sips -z 152 152 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad.png"
+
 
           mkdir -p "$APP_DIR/Frameworks"
           for lib in $(otool -L "$APP_DIR/Opaline" | grep "@rpath/libswift" | awk '{print $1}' | sed 's|@rpath/||'); do
@@ -117,6 +121,9 @@ jobs:
           cp -R "$APP_DIR" deb_build/Applications/
           echo "2.0" > debian-binary
           printf "Package: com.opaline.legacy\nName: Opaline (iOS 9/10)\nVersion: 1.0.0\nArchitecture: iphoneos-arm\nDescription: YouTube client for iOS 9/10\nMaintainer: huynhsang0603\nSection: Multimedia\n" > control
+          printf '#!/bin/sh\nsu mobile -c uicache >/dev/null 2>&1 || true\nexit 0\n' > postinst
+          chmod 0755 postinst
+          COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control ./postinst
           COPYFILE_DISABLE=1 tar -czf control.tar.gz ./control
           COPYFILE_DISABLE=1 tar -czf data.tar.gz -C deb_build ./Applications
           ar -rc artifacts/Opaline-Legacy-iOS9-Universal.deb debian-binary control.tar.gz data.tar.gz
