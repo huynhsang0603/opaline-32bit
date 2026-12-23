@@ -59,8 +59,8 @@ extension WatchViewController {
         pv.attach(player: player)
         // Start as soon as the first frames are decodable instead of
         // waiting for the stall-minimizing buffer to fill.
-        //player.playImmediately(atRate: pv.playbackSpeed)
-   // }
+        player.playImmediately(atRate: pv.playbackSpeed)
+    }
 
     private func attachToExistingPlayer(
         player: AVPlayer,
