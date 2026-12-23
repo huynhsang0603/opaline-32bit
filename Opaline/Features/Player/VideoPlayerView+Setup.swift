@@ -1,7 +1,15 @@
 // swiftlint:disable file_length
+
 import AVFoundation
 import AVKit
 import UIKit
+
+extension VideoPlayerView {
+    func performSetup() {
+        backgroundColor = .black
+        playerLayer.videoGravity = .resizeAspect
+        layer.addSublayer(playerLayer)
+        setupAudioPlaceholder()
 
 
 
