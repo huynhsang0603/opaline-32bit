@@ -94,6 +94,8 @@ extension WatchViewController {
         sidebarBottomConstraint?.isActive = true
         sidebarWidthConstraint?.isActive = true
         sidebarContainer.isHidden = false
+                playerAspectConstraint?.priority = UILayoutPriority(999)
+
         playerTrailingConstraint?.isActive = false
         playerToSidebarConstraint?.isActive = true
         moveRelatedCollection(toLandscape: true)
@@ -110,6 +112,9 @@ extension WatchViewController {
         sidebarBottomConstraint?.isActive = false
         sidebarWidthConstraint?.isActive = false
         sidebarContainer.isHidden = true
+                playerAspectConstraint?.priority = UILayoutPriority(1000)
+        playerContainer.isHidden = false
+
         playerToSidebarConstraint?.isActive = false
         playerTrailingConstraint?.isActive = true
         moveRelatedCollection(toLandscape: false)
