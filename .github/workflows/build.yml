@@ -103,6 +103,8 @@ jobs:
 
 
           mkdir -p "$APP_DIR/Frameworks"
+          SWIFT_LIB=$(find -L "$HOME/toolchain" -name "libswiftAVFoundation.dylib" | head -n 1 | xargs dirname)
+          echo "Found SWIFT_LIB at: $SWIFT_LIB"
           for src in "$SWIFT_LIB"/libswift*.dylib; do
           [ -f "$src" ] || continue
           name=$(basename "$src")
@@ -110,9 +112,11 @@ jobs:
           chmod 0755 "$APP_DIR/Frameworks/$name"
           ldid -S "$APP_DIR/Frameworks/$name"
           done
+          ls -la "$APP_DIR/Frameworks/" | head -n 20
           install_name_tool -add_rpath "@executable_path/Frameworks" "$APP_DIR/Opaline" 2>/dev/null || true
           chmod 0755 "$APP_DIR/Opaline"
           ldid -Sscripts/legacy/Opaline.entitlements "$APP_DIR/Opaline"
+
 
 
       - name: Package IPA & DEB
