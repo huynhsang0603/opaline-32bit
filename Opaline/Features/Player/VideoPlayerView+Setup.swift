@@ -4,32 +4,7 @@ import AVKit
 import UIKit
 
 
-// MARK: - Layout
-extension VideoPlayerView {
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        playerLayer.bounds = bounds
-        playerLayer.position = CGPoint(
-            x: bounds.midX,
-            y: bounds.midY
-        )
-        topGradientLayer.frame = CGRect(
-            x: 0,
-            y: 0,
-            width: bounds.width,
-            height: 80
-        )
-        bottomGradientLayer.frame = CGRect(
-            x: 0,
-            y: bounds.height - 110,
-            width: bounds.width,
-            height: 110
-        )
-        CATransaction.commit()
-    }
-}
+
 
     
     func performSetup() {
@@ -575,6 +550,7 @@ extension VideoPlayerView: UIGestureRecognizerDelegate {
     }
 }
 
+
 // MARK: - Layout
 
 extension VideoPlayerView {
@@ -582,6 +558,8 @@ extension VideoPlayerView {
         super.layoutSubviews()
         // bounds+position instead of frame: frame is undefined while the
         // layer carries the pinch-zoom scale transform.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         playerLayer.bounds = bounds
         playerLayer.position = CGPoint(
             x: bounds.midX,
@@ -599,5 +577,6 @@ extension VideoPlayerView {
             width: bounds.width,
             height: 110
         )
+        CATransaction.commit()
     }
 }
