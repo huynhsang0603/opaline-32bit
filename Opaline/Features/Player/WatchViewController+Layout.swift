@@ -143,22 +143,24 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
-        // Use safe area for leading so content respects rounded corners in iPhone landscape.
-        // In portrait there is no horizontal safe area inset so this is equivalent to
-        // view.leadingAnchor on both iPhone and iPad.
-       playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+                playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
+        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
+
         playerAspectConstraint = pc.heightAnchor.constraint(
             equalTo: pc.widthAnchor,
             multiplier: 9.0 / 16.0
         )
-        // Not required: in landscape fullscreen the player lives in the window
-        // and this view keeps its portrait layout at landscape bounds, where a
-        // 16:9 player plus the scroll view below it cannot fit.
         playerAspectConstraint?.priority = UILayoutPriority(999)
+                let playerMinHeight = pc.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
+        playerMinHeight.priority = UILayoutPriority(999)
+        playerMinHeight.isActive = true
+
+        let playerMinHeight = pc.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
+        playerMinHeight.priority = UILayoutPriority(999)
         scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
+
         sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
         sidebarTrailingConstraint = sc.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
@@ -502,13 +504,12 @@ extension WatchViewController {
             CGPoint(x: 0, y: navBar.bounds.height),
             to: view
         ).y
-        #if LEGACY_IOS9
-        let statusHeight = UIApplication.shared.isStatusBarHidden
-            ? 0
-            : UIApplication.shared.statusBarFrame.height
-        let minBarBottom = statusHeight + navBar.bounds.height
-        applyTopOffset(max(navBarBottom, minBarBottom))
+               #if LEGACY_IOS9
+        let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
+        let barHeight = max(navBar.bounds.height, 44)
+        applyTopOffset(max(navBarBottom, statusHeight + barHeight))
         #else
+
         let safeTop = view.safeAreaInsets.top
             - additionalSafeAreaInsets.top
         applyTopOffset(max(0, navBarBottom - safeTop))
