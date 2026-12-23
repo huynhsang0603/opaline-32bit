@@ -90,6 +90,7 @@ jobs:
           lipo -info "$APP_DIR/Opaline"
 
           cp -f Opaline/Info.plist "$APP_DIR/Info.plist"
+          cp -f solver/challenge_solver.html "$APP_DIR/challenge_solver.html"
           cp -f Opaline/AltIcons/*.png "$APP_DIR/"
           sips -z 120 120 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x.png"
           sips -z 180 180 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@3x.png"
