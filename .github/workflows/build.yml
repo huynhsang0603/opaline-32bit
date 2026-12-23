@@ -47,6 +47,26 @@ jobs:
           sed -i '' 's/mapfile -t ALL < <(\(.*\))/ALL=(); while IFS= read -r line; do ALL+=("$line"); done < <(\1)/' scripts/legacy/build.sh
           sed -i '' 's/"\${EXCLUDED\[@\]}"/${EXCLUDED[@]+"${EXCLUDED[@]}"}/g' scripts/legacy/build.sh
 
+                    # Tự động chuyển cú pháp rút gọn Swift 5.7 (if let x / guard let self) sang Swift 5.5 (if let x = x / guard let self = self)
+          python3 -c '
+          import glob, re
+          pattern = re.compile(r"\b((?:if|guard|while)\b[^\{\n]*?\b(?:let|var)\s+)([A-Za-z_][A-Za-z0-9_]*)(\s*(?:,|\belse\b|\{))")
+          for path in glob.glob("Opaline/**/*.swift", recursive=True):
+              with open(path, "r", encoding="utf-8") as f:
+                  src = f.read()
+              new_src = src
+              while True:
+                  updated = pattern.sub(r"\1\2 = \2\3", new_src)
+                  if updated == new_src:
+                      break
+                  new_src = updated
+              if new_src != src:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(new_src)
+                  print("Patched Swift 5.5 binding:", path)
+          '
+
+
           chmod +x scripts/legacy/*.sh
 
           for ARCH in armv7 arm64; do
