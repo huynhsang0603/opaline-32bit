@@ -267,7 +267,7 @@ final class CompositionDelivery: StreamDelivery {
                 end: Int64(format.indexRangeEnd)
             ), let segments = HLSGenerator.parseSidx(data: index) else {
                 AppLog.player("prime: no sidx for \(id.suffix(2)), falling back to the walk")
-                return
+               continue
             }
             // Only the head of each segment: the `moof` box, not its media.
             //
@@ -298,7 +298,7 @@ final class CompositionDelivery: StreamDelivery {
                 url: url, headers: headers, start: 0, end: Int64(format.initRangeEnd)
             ), let config = LegacyProgressiveRemux.parseInit(initData) else {
                 AppLog.player("remux: no init segment for \(id.suffix(2)), serving raw")
-                continue
+                return
             }
             let fragments = LegacyLoopbackServer.shared.primedData(id)
             var samples: [LegacyProgressiveRemux.Sample] = []
