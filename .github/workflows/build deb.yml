@@ -106,6 +106,10 @@ jobs:
           sips -z 180 180 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@3x.png"
           sips -z 152 152 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad.png"
           find "$APP_DIR" -maxdepth 1 -name "AppIcon*.png" ! -name "AppIconLight*" -delete
+          sips -z 76 76 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight~ipad.png"
+          sips -z 167 167 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad-pro.png"
+          rm -f "$APP_DIR/Assets.car" "$APP_DIR/LaunchScreen.nib"
+          rm -rf "$APP_DIR/LaunchScreen.storyboardc"
 
           mkdir -p "$APP_DIR/Frameworks"
           SWIFT_LIB=$(find -L "$HOME/toolchain" -path "*/iphoneos/*" -name "libswiftAVFoundation.dylib" | head -n 1 | xargs dirname)
