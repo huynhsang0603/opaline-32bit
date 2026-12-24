@@ -299,186 +299,95 @@ extension WatchViewController {
         }
     }
 
+    func setupCommentsSection() {
+    let cv = contentView
+    for item in [commentsHeaderStack, commentsStackView] {
+        item.translatesAutoresizingMaskIntoConstraints = false
+    }
+    setupCommentsHeader()
+
+    commentsStackView.axis = .vertical
+    commentsStackView.spacing = 10
+    commentsStackView.isUserInteractionEnabled = true
+    commentsStackView.isLayoutMarginsRelativeArrangement = true
+    commentsStackView.layoutMargins = UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+
+    // Đưa "Comments" vào làm dòng đầu tiên bên trong hộp bo tròn giống ảnh
+    commentsStackView.addArrangedSubview(commentsHeaderStack)
+    setupCommentsPreviewCard()
+
+    let expandTap = #selector(expandComments)
+    for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
+        area.isUserInteractionEnabled = true
+        area.addGestureRecognizer(
+            UITapGestureRecognizer(target: self, action: expandTap)
+        )
+    }
+
+    cv.addSubview(commentsStackView)
+    setupCommentsTableView()
+    setupCommentsPanel()
+    setupQueueBar()
+}
+
     func makeActionItem(
-        btn: UIButton,
-        iconName: String,
-        staticLabel: String?,
-        countLabel: UILabel? = nil
-    )
-        -> UIStackView {
-        if let img = LegacyAssets.image(iconName) {
-            let sz = CGSize(width: 22, height: 22)
-            let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
-                img.draw(in: CGRect(origin: .zero, size: sz))
-            }
-            btn.setImage(rendered.withRenderingMode(.alwaysTemplate), for: .normal)
+    btn: UIButton,
+    iconName: String,
+    staticLabel: String?,
+    countLabel: UILabel? = nil
+) -> UIStackView {
+    if let img = LegacyAssets.image(iconName) {
+        let sz = CGSize(width: 22, height: 22)
+        let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
+            img.draw(in: CGRect(origin: .zero, size: sz))
         }
-        btn.tintColor = ThemeManager.shared.primaryText
-        btn.translatesAutoresizingMaskIntoConstraints = false
-        btn.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        btn.setImage(rendered.withRenderingMode(.alwaysTemplate), for: .normal)
+    }
+    btn.tintColor = ThemeManager.shared.primaryText
+    btn.translatesAutoresizingMaskIntoConstraints = false
+    btn.heightAnchor.constraint(equalToConstant: 28).isActive = true
+
+    let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    var views: [UIView] = [btn]
+
+    // Trên iPad: chỉ hiện số (Like/Dislike), ẩn chữ "Share / Save / Download" cho gọn giống ảnh
+    if !isPad || countLabel != nil {
         let label = countLabel ?? UILabel()
-        label.font = UIFont.systemFont(ofSize: 11)
+        label.font = UIFont.systemFont(ofSize: isPad ? 13 : 11, weight: .medium)
         label.textAlignment = .center
-        label.textColor = ThemeManager.shared.secondaryText
+        label.textColor = ThemeManager.shared.primaryText
         label.text = staticLabel ?? "—"
         label.translatesAutoresizingMaskIntoConstraints = false
-        let stack = UIStackView(arrangedSubviews: [btn, label])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 4
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        return stack
+        views.append(label)
     }
 
-    func setupCommentsSection() {
-        let cv = contentView
-        for item in [commentsHeaderStack, commentsStackView] {
-            item.translatesAutoresizingMaskIntoConstraints = false
-        }
-        setupCommentsHeader()
-        cv.addSubview(commentsHeaderStack)
-        commentsStackView.axis = .vertical
-        commentsStackView.spacing = 12
-        commentsStackView.isUserInteractionEnabled = true
-        commentsStackView.isLayoutMarginsRelativeArrangement = true
-        commentsStackView.layoutMargins = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
-        setupCommentsPreviewCard()
-        // The whole section opens the panel — the header row, the card and
-        // the gaps between them, not just the comment text.
-        let expandTap = #selector(expandComments)
-        for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
-            area.isUserInteractionEnabled = true
-            area.addGestureRecognizer(
-                UITapGestureRecognizer(target: self, action: expandTap)
-            )
-        }
-        cv.addSubview(commentsStackView)
-        setupCommentsTableView()
-        setupCommentsPanel()
-        setupQueueBar()
+    let stack = UIStackView(arrangedSubviews: views)
+    stack.axis = isPad ? .horizontal : .vertical
+    stack.alignment = .center
+    stack.spacing = isPad ? 4 : 4
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    return stack
+}
+    
+func setupRelatedCollection() {
+    let rv = relatedCollectionView
+    rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
+    rv.dataSource = self
+    rv.delegate = self
+    rv.translatesAutoresizingMaskIntoConstraints = false
+    rv.isScrollEnabled = false
+    rv.contentInsetAdjustmentBehavior = .never
+
+    // Bắt buộc tắt trên iOS 10 32-bit để chống khựng khi cuộn nhanh
+    if #available(iOS 10.0, *) {
+        rv.isPrefetchingEnabled = false
     }
 
-    /// The always-visible "Comments" title above the collapsed preview card
-    /// — tap to expand. The panel that opens owns its own title + close.
-    private func setupCommentsHeader() {
-        commentsLabel.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
-        commentsLabel.text = "player.comments.title".localized
-        commentsHeaderStack.axis = .horizontal
-        commentsHeaderStack.alignment = .center
-        commentsHeaderStack.addArrangedSubview(commentsLabel)
-    }
+    contentView.addSubview(rv)
+    relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
+}
 
-    private func setupCommentsTableView() {
-        let tv = commentsTableView
-        tv.register(CommentCell.self, forCellReuseIdentifier: CommentCell.reuseId)
-        tv.register(CommentReplyCell.self, forCellReuseIdentifier: CommentReplyCell.reuseId)
-        tv.register(CommentStatusCell.self, forCellReuseIdentifier: CommentStatusCell.reuseId)
-        tv.dataSource = self
-        tv.delegate = self
-        tv.rowHeight = UITableView.automaticDimension
-        tv.estimatedRowHeight = 80
-        tv.contentInsetAdjustmentBehavior = .never
-        // YouTube separates comments with air, not rules.
-        tv.separatorStyle = .none
-    }
-
-    /// Pinned to the bottom, above the safe area, over whatever is under it.
-    /// Portrait that is the page, so the strip spans the screen. Landscape
-    /// puts the comments under the player and the queue's own list in the
-    /// sidebar, so a full-width strip lay over the comments — on an iPad wide
-    /// enough for both, it was lost there. It spans the sidebar instead, over
-    /// the list it belongs to. Hidden until a queue exists.
-    private func setupQueueBar() {
-        queueBar.isHidden = true
-        queueBar.onTap = { [weak self] in
-            self?.showQueue()
-        }
-        let safe = view.safeAreaLayoutGuide
-        queueBarSlot.portrait = [
-            queueBar.leadingAnchor.constraint(
-                equalTo: safe.leadingAnchor, constant: 16
-            ),
-            queueBar.trailingAnchor.constraint(
-                equalTo: safe.trailingAnchor, constant: -16
-            )
-        ]
-        queueBarSlot.landscape = [
-            queueBar.leadingAnchor.constraint(
-                equalTo: sidebarContainer.leadingAnchor, constant: 16
-            ),
-            queueBar.trailingAnchor.constraint(
-                equalTo: sidebarContainer.trailingAnchor, constant: -16
-            )
-        ]
-        NSLayoutConstraint.activate(queueBarSlot.portrait + [
-            queueBar.bottomAnchor.constraint(
-                equalTo: safe.bottomAnchor, constant: -8
-            ),
-            queueBar.heightAnchor.constraint(
-                equalToConstant: QueueBarView.height
-            )
-        ])
-    }
-
-    private func setupCommentsPanel() {
-        makeSheetDraggable(commentsPanel)
-        commentsPanel.onSelectSort = { [weak self] index in
-            self?.selectCommentSort(at: index)
-        }
-        commentsPanel.isHidden = true
-    }
-
-    /// Both panels drag by their handle-and-header region; the table view
-    /// underneath keeps its own scroll gesture.
-    func makeSheetDraggable(_ sheet: PlayerSheetView) {
-        let pan = UIPanGestureRecognizer(
-            target: self,
-            action: #selector(handleSheetPan)
-        )
-        sheet.dragRegion.addGestureRecognizer(pan)
-    }
-
-    /// A UIStackView does not draw its own `backgroundColor` before iOS 14 —
-    /// it is a non-rendering view there, so the card was invisible on the
-    /// target device while looking correct on modern iOS. The fill goes on a
-    /// plain subview pinned behind the arranged content instead.
-    private func setupCommentsPreviewCard() {
-        let card = commentsPreviewCard
-        commentsStackView.insertSubview(card, at: 0)
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 12
-        card.isUserInteractionEnabled = false
-        NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: commentsStackView.topAnchor),
-            card.bottomAnchor.constraint(equalTo: commentsStackView.bottomAnchor),
-            card.leadingAnchor.constraint(equalTo: commentsStackView.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: commentsStackView.trailingAnchor)
-        ])
-    }
-
-    func setupRelatedCollection() {
-        let rv = relatedCollectionView
-        rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
-        rv.register(
-            PlaylistSectionHeaderView.self,
-            forSupplementaryViewOfKind: UICollectionView
-                .elementKindSectionHeader,
-            withReuseIdentifier:
-            PlaylistSectionHeaderView.reuseIdentifier
-        )
-        rv.dataSource = self
-        rv.delegate = self
-        rv.prefetchDataSource = self
-        rv.translatesAutoresizingMaskIntoConstraints = false
-        rv.isScrollEnabled = false
-        // Disable automatic inset adjustment: in portrait the outer scroll view manages
-        // all scrolling; in landscape the sidebar is already positioned below the nav bar
-        // via safeAreaLayoutGuide, so automatic adjustment would add a redundant top inset
-        // that pushes the first related video down or off-screen.
-        rv.contentInsetAdjustmentBehavior = .never
-        contentView.addSubview(rv)
-        relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
-    }
+    
 
     /// The nav bar does not always contribute its height to
     /// `view.safeAreaInsets` — true for the iOS 26 Liquid Glass bar, and
