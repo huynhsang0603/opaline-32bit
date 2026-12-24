@@ -164,26 +164,28 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         req.httpBody = rawBody
 
         let sem = DispatchSemaphore(value: 0)
-               let code = (res as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200...299).contains(code), let data = data else {
-            let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            AppLog.player("[PoToken] \(api) HTTP \(code): \(msg)")
-            return
-        }
+        var arrOut: [Any]?
+        URLSession.shared.dataTask(with: req) { data, res, err in
+            defer { sem.signal() }
+            if let err = err { AppLog.player("[PoToken] \(api) err: \(err.localizedDescription)"); return }
+            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200...299).contains(code), let data = data else {
+                let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                AppLog.player("[PoToken] \(api) HTTP \(code): \(msg)")
+                return
+            }
 
-        // --- THAY DÒNG CŨ BẰNG ĐOẠN NÀY ---
-        var text = String(data: data, encoding: .utf8) ?? ""
-        if text.hasPrefix(")]}'") {
-            text = String(text.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard let cleanData = text.data(using: .utf8),
-              let parsed = try? JSONSerialization.jsonObject(with: cleanData) as? [Any] else {
-            AppLog.player("[PoToken] \(api) bad JSON: \(text.prefix(120))")
-            return
-        }
-        arrOut = parsed
-        // ---------------------------------
-    }.resume()
+            var text = String(data: data, encoding: .utf8) ?? ""
+            if text.hasPrefix(")]}'") {
+                text = String(text.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard let cleanData = text.data(using: .utf8),
+                  let parsed = try? JSONSerialization.jsonObject(with: cleanData) as? [Any] else {
+                AppLog.player("[PoToken] \(api) bad JSON: \(text.prefix(120))")
+                return
+            }
+            arrOut = parsed
+        }.resume()
 
         _ = sem.wait(timeout: .now() + 16.0)
         return arrOut
