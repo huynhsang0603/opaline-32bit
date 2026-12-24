@@ -164,37 +164,44 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         req.httpBody = rawBody
 
         let sem = DispatchSemaphore(value: 0)
-        var arrOut: [Any]?
-        URLSession.shared.dataTask(with: req) { data, res, err in
-            defer { sem.signal() }
-            if let err = err {
-                AppLog.player("[PoToken] \(api) err: \(err.localizedDescription)")
-                return
-            }
-            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200...299).contains(code), let data = data else {
-                let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                AppLog.player("[PoToken] \(api) HTTP \(code): \(msg)")
-                return
-            }
-            arrOut = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
-        }.resume()
+               let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(code), let data = data else {
+            let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            AppLog.player("[PoToken] \(api) HTTP \(code): \(msg)")
+            return
+        }
+
+        // --- THAY DÒNG CŨ BẰNG ĐOẠN NÀY ---
+        var text = String(data: data, encoding: .utf8) ?? ""
+        if text.hasPrefix(")]}'") {
+            text = String(text.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let cleanData = text.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: cleanData) as? [Any] else {
+            AppLog.player("[PoToken] \(api) bad JSON: \(text.prefix(120))")
+            return
+        }
+        arrOut = parsed
+        // ---------------------------------
+    }.resume()
+
         _ = sem.wait(timeout: .now() + 16.0)
         return arrOut
     }
 
-    private func descramble(_ scrambled: String?) -> [Any]? {
-        guard let scrambled = scrambled, !scrambled.isEmpty,
-              let raw = Data(base64Encoded: scrambled), !raw.isEmpty else {
+      private func descramble(_ scrambled: String?) -> [Any]? {
+        guard var b64 = scrambled, !b64.isEmpty else { return nil }
+        b64 = b64.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let rem = b64.count % 4
+        if rem > 0 { b64 += String(repeating: "=", count: 4 - rem) }
+        guard let raw = Data(base64Encoded: b64), !raw.isEmpty else {
+            AppLog.player("[PoToken] base64 decode failed")
             return nil
         }
-        var bytes = [UInt8](raw)
-        for i in 0..<bytes.count {
-            bytes[i] = bytes[i] &+ 97
-        }
-        let plain = Data(bytes)
+        let plain = Data(raw.map { $0 &+ 97 })
         return (try? JSONSerialization.jsonObject(with: plain)) as? [Any]
     }
+
     // MARK: - Step 2b: Create Challenge
 
     private func fetchChallenge() {
