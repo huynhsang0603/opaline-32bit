@@ -155,10 +155,14 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
             return nil
         }
 
-        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
+               var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
         req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "content-type")
+       req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+
         req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        req.setValue("2", forHTTPHeaderField: "x-goog-api-format-version")
+        req.setValue("https://youtube.com", forHTTPHeaderField: "origin")
+        req.setValue("https://youtube.com", forHTTPHeaderField: "referer")
         req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
         req.httpShouldHandleCookies = false
         req.httpBody = bodyData
@@ -172,11 +176,13 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
                 AppLog.player("[PoToken] \(method) net error: \(error.localizedDescription)")
                 return
             }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200...299).contains(status), let data = data else {
-                AppLog.player("[PoToken] \(method) HTTP \(status)")
-                return
-            }
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(status), let data = data else {
+            let errBody = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            AppLog.player("[PoToken] \(method) HTTP \(status): \(errBody)")
+            return
+        }
+
             resultJSON = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         }.resume()
 
