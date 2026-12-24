@@ -488,30 +488,53 @@ extension WatchViewController {
     /// bar still occupies ~50pt.  We measure the gap between the nav-bar
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
-       func adjustForFloatingNavBar() {
+           func adjustForFloatingNavBar() {
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
-        func adjustForFloatingNavBar() {
-     guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
-         return
-     }
-     #if LEGACY_IOS9
-     let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
-     let barHeight: CGFloat = 44
-     let minTop = statusHeight + barHeight
-     if let navBar = navigationController?.navigationBar, !navBar.isHidden {
-         let navBarBottom = navBar.convert(
-             CGPoint(x: 0, y: navBar.bounds.height),
-             to: view
-         ).y
-         applyTopOffset(max(navBarBottom, minTop))
-     } else {
-         applyTopOffset(minTop)
-     }
-     #else
-
+        #if LEGACY_IOS9
+        let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
+        let barHeight: CGFloat = (navigationController?.isNavigationBarHidden ?? true) ? 0 : 44
+        applyTopOffset(statusHeight + barHeight)
+        #else
+        guard let navBar = navigationController?.navigationBar,
+              !navBar.isHidden
+        else {
+            applyTopOffset(0)
+            return
+        }
+        let navBarBottom = navBar.convert(
+            CGPoint(x: 0, y: navBar.bounds.height),
+            to: view
+        ).y
+        let safeTop = view.safeAreaInsets.top
+            - additionalSafeAreaInsets.top
+        applyTopOffset(max(0, navBarBottom - safeTop))
+        #endif
     }
+
+    /// The landscape sidebar hangs off the same safe-area top as the player, so
+    /// both take the push or the first related card slides under the nav bar.
+    private func applyTopOffset(_ offset: CGFloat) {
+        if abs(additionalSafeAreaInsets.top) > 0.5 {
+            additionalSafeAreaInsets.top = 0
+        }
+        if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
+            playerTopConstraint?.constant = offset
+        }
+        if abs((sidebarTopConstraint?.constant ?? 0) - offset) > 0.5 {
+            sidebarTopConstraint?.constant = offset
+        }
+    }
+}
+
+struct ActionBarItem {
+    let button: UIButton
+    let icon: String
+    let label: String?
+    var countLabel: UILabel?
+}
+
 
 
 
