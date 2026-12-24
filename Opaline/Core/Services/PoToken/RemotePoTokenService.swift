@@ -1,8 +1,8 @@
 import Foundation
 import UIKit
-private var renewAfter: Date?
 
 
+protocol PoTokenProvider: AnyObject {
 
     func fetchSessionToken(
         identifier: String,
