@@ -42,11 +42,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
             return
         }
 
-        if let saved = cachedToken(for: identifier) {
-            AppLog.player("[PoToken] disk cache hit (\(saved.count) chars)")
-            completion(.success(saved))
-            return
-        }
+      
 
         lock.lock()
         let isReadyNow = ready && (renewAfter == nil || renewAfter! > Date())
@@ -327,67 +323,32 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
                 .replacingOccurrences(of: "\"", with: "\\\"")
             let js = "(function(){try{return mintPOToken(\"\(escaped)\")||'';}catch(e){return '';}})()"
             let token = self.webView?.stringByEvaluatingJavaScript(from: js) ?? ""
-            if token.isEmpty {
+                     if token.isEmpty {
                 AppLog.player("[PoToken] mint empty for \(identifier)")
                 completion(.failure(NSError(domain: "PoToken", code: 2, userInfo: nil)))
-                  } else {
-           self.saveToken(token, for: identifier)
-           completion(.success(token))
-           DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-               self.releaseWebView()
-           }
+            } else {
+                AppLog.player("[PoToken] minted ok (\(token.count) chars)")
+                completion(.success(token))
+            }
+
        }
 
     }
      }    
 
-    private func failAllWaiters() {
+      private func failAllWaiters() {
         lock.lock()
         started = false
         ready = false
         let pending = waiters
         waiters.removeAll()
         lock.unlock()
-       releaseWebView()
+
         let err = NSError(domain: "PoToken", code: 3, userInfo: nil)
         for (_, cb) in pending {
             cb(.failure(err))
         }
     }
-
-
-
-    private var lastTtlSecs: TimeInterval = 36000 // Mặc định 10 tiếng nếu chưa nhận ttl
-    private let cachePrefix = "opaline_potoken_v1_"
-
-    private func cachedToken(for identifier: String) -> String? {
-        let key = cachePrefix + identifier
-        guard let dict = UserDefaults.standard.dictionary(forKey: key),
-              let token = dict["token"] as? String, !token.isEmpty,
-              let exp = dict["exp"] as? TimeInterval,
-              exp > Date().timeIntervalSince1970 else {
-            return nil
-        }
-        return token
-    }
-
-    private func saveToken(_ token: String, for identifier: String) {
-        let key = cachePrefix + identifier
-        let exp = Date().timeIntervalSince1970 + lastTtlSecs
-        UserDefaults.standard.set(["token": token, "exp": exp], forKey: key)
-    }
-
-    private func releaseWebView() {
-        DispatchQueue.main.async {
-            self.webView?.stopLoading()
-            self.webView?.delegate = nil
-            self.webView?.removeFromSuperview()
-            self.webView = nil
-            self.lock.lock()
-            self.started = false
-            self.ready = false
-            self.lock.unlock()
-            AppLog.player("[PoToken] released UIWebView to free RAM")
-        }
-    }
 }
+
+   
