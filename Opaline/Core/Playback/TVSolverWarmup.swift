@@ -29,6 +29,26 @@ enum TVSolverWarmup {
             return
         }
         didWarm = true
+            static func warmIfNeeded(transport: HTTPTransport = ServiceContainer.transport) {
+        guard !didWarm, isUseful, let endpoint = AppURLs.NSolver.endpoint else {
+            return
+        }
+        didWarm = true
+
+        // Khởi động trước UIWebView + BotGuard VM để sẵn sàng mint PoToken trong 6ms khi bấm video đầu tiên
+        let warmupID = UserDefaults.standard.string(forKey: "yt_visitor_data") ?? "Cgt6X2V4YW1wbGVfaw%3D%3D"
+        RemotePoTokenService.shared.fetchSessionToken(identifier: warmupID, client: "TVHTML5") { token in
+            AppLog.player("tvWarmup: PoToken \(token == nil ? "failed" : "warm")")
+        }
+
+        SignatureTimestampService.shared.tvPlayerPath { jsPath in
+            guard let jsPath = jsPath else {
+                return
+            }
+            send(to: endpoint, jsPath: jsPath, transport: transport)
+        }
+    }
+
         SignatureTimestampService.shared.tvPlayerPath { jsPath in
             guard let jsPath = jsPath else {
                 return
