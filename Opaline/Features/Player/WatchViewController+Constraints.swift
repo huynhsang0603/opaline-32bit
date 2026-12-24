@@ -1,7 +1,7 @@
 import UIKit
 
 extension WatchViewController {
-      func activateMetaConstraints() {
+    func activateMetaConstraints() {
         let tl = titleLabel
         let cv = contentView
         let db = descriptionButton
@@ -9,20 +9,19 @@ extension WatchViewController {
         tl.setContentCompressionResistancePriority(.required, for: .vertical)
         db.setContentCompressionResistancePriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
-            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 6),
+            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 12),
             tl.leadingAnchor.constraint(equalTo: cv.leadingAnchor, constant: 16),
             tl.trailingAnchor.constraint(equalTo: cv.trailingAnchor, constant: -16),
-            metaLabel.topAnchor.constraint(equalTo: tl.bottomAnchor, constant: 2),
+            metaLabel.topAnchor.constraint(equalTo: tl.bottomAnchor, constant: 6),
             metaLabel.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
-            metaLabel.trailingAnchor.constraint(lessThanOrEqualTo: db.leadingAnchor, constant: -10),
-            db.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
+            db.leadingAnchor.constraint(equalTo: metaLabel.trailingAnchor, constant: 8),
+            db.trailingAnchor.constraint(lessThanOrEqualTo: tl.trailingAnchor),
             db.centerYAnchor.constraint(equalTo: metaLabel.centerYAnchor),
-            dl.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 6),
+            dl.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 10),
             dl.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             dl.trailingAnchor.constraint(equalTo: tl.trailingAnchor)
         ])
     }
-
 
     func activateChannelConstraints() {
         let av = channelAvatarView
@@ -33,8 +32,8 @@ extension WatchViewController {
 
         var constraints: [NSLayoutConstraint] = [
             av.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            av.widthAnchor.constraint(equalToConstant: 42),
-            av.heightAnchor.constraint(equalToConstant: 42),
+            av.widthAnchor.constraint(equalToConstant: 40),
+            av.heightAnchor.constraint(equalToConstant: 40),
             cn.topAnchor.constraint(equalTo: av.topAnchor, constant: 1),
             cn.leadingAnchor.constraint(equalTo: av.trailingAnchor, constant: 10),
             cn.trailingAnchor.constraint(lessThanOrEqualTo: sb.leadingAnchor, constant: -10),
@@ -45,15 +44,15 @@ extension WatchViewController {
         ]
 
         if isPad {
-            // Trên iPad: đặt nút Đăng ký ngay cạnh tên kênh, nhường bên phải cho 5 nút hành động
-            constraints.append(sb.leadingAnchor.constraint(equalTo: cn.trailingAnchor, constant: 14))
+            // Trên iPad: nút Đăng ký đứng ngay cạnh tên kênh
+            constraints.append(sb.leadingAnchor.constraint(equalTo: cn.trailingAnchor, constant: 12))
         } else {
             constraints.append(sb.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor))
         }
 
         NSLayoutConstraint.activate(constraints)
-        channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 6)
-        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 8)
+        channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 12)
+        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 12)
         channelTopToMeta?.isActive = true
     }
 
@@ -77,7 +76,7 @@ extension WatchViewController {
         let cv = contentView
         let rv = relatedCollectionView
         relatedSlot.portrait = [
-            rv.topAnchor.constraint(equalTo: cs.bottomAnchor, constant: 16),
+            rv.topAnchor.constraint(equalTo: cs.bottomAnchor, constant: 14),
             rv.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
             rv.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
             relatedSlot.height,
@@ -94,29 +93,30 @@ extension WatchViewController {
     ) {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         var constraints: [NSLayoutConstraint] = [
-            ab.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
-            ab.heightAnchor.constraint(equalToConstant: 48),
+            ab.heightAnchor.constraint(equalToConstant: 46),
             hs.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             hs.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
-            cs.topAnchor.constraint(equalTo: hs.bottomAnchor, constant: 10),
+            cs.topAnchor.constraint(equalTo: hs.bottomAnchor, constant: 8),
             cs.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             cs.trailingAnchor.constraint(equalTo: tl.trailingAnchor)
         ]
 
         if isPad {
-            // Trên iPad: 5 nút hành động nằm ngang hàng với kênh (rộng 310pt ở góc phải)
+            // Trên iPad: 5 nút hành động nối liền ngay bên phải nút Đăng ký (căn trái gọn gàng như ảnh mẫu)
             constraints.append(contentsOf: [
                 ab.centerYAnchor.constraint(equalTo: channelAvatarView.centerYAnchor),
-                ab.widthAnchor.constraint(equalToConstant: 310),
-                ab.leadingAnchor.constraint(greaterThanOrEqualTo: subscribeButton.trailingAnchor, constant: 16),
-                hs.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 16)
+                ab.leadingAnchor.constraint(equalTo: subscribeButton.trailingAnchor, constant: 14),
+                ab.widthAnchor.constraint(equalToConstant: 280),
+                ab.trailingAnchor.constraint(lessThanOrEqualTo: tl.trailingAnchor),
+                hs.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 14)
             ])
         } else {
             // Trên iPhone: giữ nguyên bố cục 2 hàng
             constraints.append(contentsOf: [
                 ab.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 14),
                 ab.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
-                hs.topAnchor.constraint(equalTo: ab.bottomAnchor, constant: 16)
+                ab.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
+                hs.topAnchor.constraint(equalTo: ab.bottomAnchor, constant: 14)
             ])
         }
 
