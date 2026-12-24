@@ -232,7 +232,7 @@ extension WatchViewController {
         return rows
     }
 
-    func expandRelatedIfNeeded() {
+      func expandRelatedIfNeeded() {
         guard visibleRelatedVideos.count
                 < allRelatedVideos.count else {
             return
@@ -244,9 +244,12 @@ extension WatchViewController {
         visibleRelatedVideos = Array(
             allRelatedVideos.prefix(nextCount)
         )
+        updateLayoutForSize()
+        relatedCollectionView.collectionViewLayout.invalidateLayout()
         relatedCollectionView.reloadData()
-        view.setNeedsLayout()
+        relatedCollectionView.layoutIfNeeded()
     }
+
 
     /// Shows exactly one row: a skeleton while the first page is in flight,
     /// an empty message once it's known there is nothing, or one real
