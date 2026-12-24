@@ -105,7 +105,7 @@ jobs:
           find "$APP_DIR" -maxdepth 1 -name "AppIcon*.png" ! -name "AppIconLight*" -delete
           sips -s format jpeg -s formatOptions 100 Opaline/AltIcons/AppIconCustom.png --out /tmp/icon_opaque.jpg
           sips -s format png /tmp/icon_opaque.jpg --out /tmp/icon_opaque.png
-          sips -z 840 840 /tmp/icon_opaque.png --out /tmp/icon_inner.png
+          sips -z 870 870 /tmp/icon_opaque.png --out /tmp/icon_inner.png
           sips -p 1024 1024 --padColor FFFFFF /tmp/icon_inner.png --out /tmp/icon_fixed.png
           sips -z 76 76 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight~ipad.png"
           sips -z 120 120 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@2x.png"
