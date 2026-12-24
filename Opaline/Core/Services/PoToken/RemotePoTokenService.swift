@@ -188,7 +188,8 @@ var resultJSON: [String: Any]?
     }
 
     private func requestChallenge() {
-        guard let json = askAttestation(method: "Create", body: ["request_key": requestKey]) else {
+       guard let json = askAttestation(method: "Create", body: ["requestKey": requestKey]) else {
+
             failAllWaiters()
             return
         }
@@ -285,10 +286,11 @@ var resultJSON: [String: Any]?
     // MARK: - Step 4: Generate Integrity Token
 
     private func requestIntegrityToken(botguardResponse: String) {
-        guard let json = askAttestation(
-            method: "GenerateIT",
-            body: ["request_key": requestKey, "botguard_response": botguardResponse]
-        ),
+      guard let json = askAttestation(
+    method: "GenerateIT",
+    body: ["requestKey": requestKey, "botguardResponse": botguardResponse]
+),
+
         let token = json["integrityToken"] as? String, !token.isEmpty else {
             AppLog.player("[PoToken] GenerateIT failed")
             failAllWaiters()
