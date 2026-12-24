@@ -3,7 +3,7 @@ import UIKit
 private var renewAfter: Date?
 
 
-protocol PoTokenProvider: AnyObject {
+
     func fetchSessionToken(
         identifier: String,
         client: String,
@@ -339,6 +339,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
        }
 
     }
+     }    
 
     private func failAllWaiters() {
         lock.lock()
