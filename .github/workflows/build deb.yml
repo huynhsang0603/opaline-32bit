@@ -102,13 +102,18 @@ jobs:
           cp -f Opaline/Info.plist "$APP_DIR/Info.plist"
           cp -f solver/challenge_solver.html "$APP_DIR/challenge_solver.html"
           cp -f Opaline/AltIcons/*.png "$APP_DIR/"
-          sips -z 120 120 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x.png"
-          sips -z 180 180 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@3x.png"
-          sips -z 152 152 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad.png"
           find "$APP_DIR" -maxdepth 1 -name "AppIcon*.png" ! -name "AppIconLight*" -delete
-          sips -z 76 76 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight~ipad.png"
-          sips -z 167 167 Opaline/AltIcons/AppIconCustom.png --out "$APP_DIR/AppIconLight@2x~ipad-pro.png"
+          sips -s format jpeg -s formatOptions 100 Opaline/AltIcons/AppIconCustom.png --out /tmp/icon_opaque.jpg
+          sips -s format png /tmp/icon_opaque.jpg --out /tmp/icon_opaque.png
+          sips -z 840 840 /tmp/icon_opaque.png --out /tmp/icon_inner.png
+          sips -p 1024 1024 --padColor FFFFFF /tmp/icon_inner.png --out /tmp/icon_fixed.png
+          sips -z 76 76 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight~ipad.png"
+          sips -z 120 120 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@2x.png"
+          sips -z 152 152 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@2x~ipad.png"
+          sips -z 167 167 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@2x~ipad-pro.png"
+          sips -z 180 180 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@3x.png"
           rm -f "$APP_DIR/Assets.car" "$APP_DIR/LaunchScreen.nib"
+
           rm -rf "$APP_DIR/LaunchScreen.storyboardc"
 
           mkdir -p "$APP_DIR/Frameworks"
