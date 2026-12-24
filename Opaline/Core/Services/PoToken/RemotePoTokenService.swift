@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+
 protocol PoTokenProvider: AnyObject {
     func fetchSessionToken(
         identifier: String,
@@ -7,9 +8,6 @@ protocol PoTokenProvider: AnyObject {
         completion: @escaping (Result<String, Error>) -> Void
     )
 }
-
-
-
 
 final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     static let shared = RemotePoTokenService()
@@ -108,7 +106,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
 
             if status == "scriptsLoaded" {
                 DispatchQueue.global(qos: .userInitiated).async {
-                    self.requestChallenge()
+                    self.fetchChallenge()
                 }
             } else if status == "vmReady" {
                 askBotguard()
@@ -132,7 +130,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
             let answer = raw.removingPercentEncoding ?? ""
             AppLog.player("[PoToken] botguard response: \(answer.count) chars")
             DispatchQueue.global(qos: .userInitiated).async {
-                self.requestIntegrityToken(botguardResponse: answer)
+                self.fetchIntegrityToken(bgResp: answer)
             }
             return false
         }
@@ -145,99 +143,44 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         failAllWaiters()
     }
 
-    // MARK: - Step 2: Create Challenge
+    // MARK: - Step 2: Network & Descramble
 
-   private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
-    let endpoint = "https://youtube.com/api/jnn/v1/" + method + "?noauth=1"
-    guard let url = URL(string: endpoint),
-          let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
-        return nil
-    }
+    private func sendJnn(api: String, payload: Any) -> [Any]? {
+        let urlStr = "https://www.youtube.com" + api + "?noauth=1"
+        guard let url = URL(string: urlStr),
+              let rawBody = try? JSONSerialization.data(withJSONObject: payload) else {
+            return nil
+        }
 
-    var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25.0)
-    req.httpMethod = "POST"
-    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-    req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
-    req.httpShouldHandleCookies = false
-    req.httpBody = bodyData
-    
-    // ... giữ nguyên phần URLSession bên dưới
-let sem = DispatchSemaphore(value: 0)
-var resultJSON: [String: Any]?
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25.0)
+        req.httpMethod = "POST"
+        req.setValue("application/json+protobuf", forHTTPHeaderField: "Content-Type")
+        req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
+        req.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
+        req.setValue("https://www.youtube.com", forHTTPHeaderField: "Referer")
+        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        req.httpShouldHandleCookies = false
+        req.httpBody = rawBody
 
-
-        URLSession.shared.dataTask(with: req) { data, response, error in
+        let sem = DispatchSemaphore(value: 0)
+        var arrOut: [Any]?
+        URLSession.shared.dataTask(with: req) { data, res, err in
             defer { sem.signal() }
-            if let error = error {
-                AppLog.player("[PoToken] \(method) net error: \(error.localizedDescription)")
+            if let err = err {
+                AppLog.player("[PoToken] \(api) err: \(err.localizedDescription)")
                 return
             }
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200...299).contains(status), let data = data else {
-            let errBody = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            AppLog.player("[PoToken] \(method) HTTP \(status): \(errBody)")
-            return
-        }
-
-            resultJSON = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200...299).contains(code), let data = data else {
+                let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                AppLog.player("[PoToken] \(api) HTTP \(code): \(msg)")
+                return
+            }
+            arrOut = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
         }.resume()
-
         _ = sem.wait(timeout: .now() + 16.0)
-        return resultJSON
-    }
-
-    private func requestChallenge() {
-       guard let json = askAttestation(method: "Create", body: ["requestKey": requestKey]) else {
-
-            failAllWaiters()
-            return
-        }
-
-        var scrambled: String?
-        for value in json.values {
-            if let str = value as? String, str.count > 100 {
-                scrambled = str
-                break
-            }
-        }
-
-        guard let parts = descramble(scrambled), parts.count >= 6 else {
-            AppLog.player("[PoToken] descramble failed")
-            failAllWaiters()
-            return
-        }
-
-        var scriptStr: String?
-        if let arr = parts[1] as? [Any] {
-            for item in arr {
-                if let s = item as? String, !s.isEmpty {
-                    scriptStr = s
-                    break
-                }
-            }
-        } else if let s = parts[1] as? String {
-            scriptStr = s
-        }
-
-        guard let script = scriptStr, !script.isEmpty,
-              let prog = parts[4] as? String, !prog.isEmpty,
-              let gName = parts[5] as? String, !gName.isEmpty else {
-            AppLog.player("[PoToken] challenge missing program")
-            failAllWaiters()
-            return
-        }
-
-        lock.lock()
-        safeScript = script
-        program = prog
-        globalName = gName
-        lock.unlock()
-
-        AppLog.player("[PoToken] challenge ok (prog=\(prog.count) chars)")
-        DispatchQueue.main.async {
-            self.startProgram()
-        }
+        return arrOut
     }
 
     private func descramble(_ scrambled: String?) -> [Any]? {
@@ -252,8 +195,39 @@ var resultJSON: [String: Any]?
         let plain = Data(bytes)
         return (try? JSONSerialization.jsonObject(with: plain)) as? [Any]
     }
+    // MARK: - Step 2b: Create Challenge
 
-        // MARK: - Step 3: Run VM in UIWebView
+    private func fetchChallenge() {
+        guard let resArr = sendJnn(api: "Create", payload: [requestKey]),
+              let blob = resArr.first as? String, blob.count > 100 else {
+            failAllWaiters()
+            return
+        }
+        guard let items = descramble(blob), items.count >= 6 else {
+            AppLog.player("[PoToken] descramble failed")
+            failAllWaiters()
+            return
+        }
+        let jsCode = (items[1] as? [Any])?.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) ?? (items[1] as? String)
+        guard let script = jsCode, !script.isEmpty,
+              let prog = items[4] as? String, !prog.isEmpty,
+              let gName = items[5] as? String, !gName.isEmpty else {
+            AppLog.player("[PoToken] challenge missing program")
+            failAllWaiters()
+            return
+        }
+        lock.lock()
+        safeScript = script
+        program = prog
+        globalName = gName
+        lock.unlock()
+        AppLog.player("[PoToken] challenge ok (prog=\(prog.count) chars)")
+        DispatchQueue.main.async {
+            self.startProgram()
+        }
+    }
+
+    // MARK: - Step 3: Run VM in UIWebView
 
     private func startProgram() {
         lock.lock()
@@ -285,28 +259,22 @@ var resultJSON: [String: Any]?
 
     // MARK: - Step 4: Generate Integrity Token
 
-    private func requestIntegrityToken(botguardResponse: String) {
-      guard let json = askAttestation(
-    method: "GenerateIT",
-    body: ["requestKey": requestKey, "botguardResponse": botguardResponse]
-),
-
-        let token = json["integrityToken"] as? String, !token.isEmpty else {
+    private func fetchIntegrityToken(bgResp: String) {
+        guard let resArr = sendJnn(api: "GenerateIT", payload: [requestKey, bgResp]),
+              let token = resArr.first as? String, !token.isEmpty else {
             AppLog.player("[PoToken] GenerateIT failed")
             failAllWaiters()
             return
         }
-
-        let ttl = (json["estimatedTtlSecs"] as? Int) ?? 3600
+        let ttl = (resArr.count > 1 ? resArr[1] as? Int : nil) ?? 3600
         lock.lock()
         renewAfter = Date().addingTimeInterval(Double(ttl) * 0.8)
         lock.unlock()
-
         AppLog.player("[PoToken] integrityToken ok (ttl=\(ttl)s)")
         DispatchQueue.main.async {
-            let escaped = token.replacingOccurrences(of: "\\", with: "\\\\")
+            let esc = token.replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\"", with: "\\\"")
-            let js = "(function(){try{processIntegrityToken(\"\(escaped)\");return 'ok';}catch(e){return 'err:'+e;}})()"
+            let js = "(function(){try{processIntegrityToken(\"\(esc)\");return 'ok';}catch(e){return 'err:'+e;}})()"
             let res = self.webView?.stringByEvaluatingJavaScript(from: js) ?? "nil"
             AppLog.player("[PoToken] processIntegrityToken: \(res)")
         }
