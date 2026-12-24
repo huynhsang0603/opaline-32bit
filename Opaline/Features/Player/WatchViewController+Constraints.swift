@@ -1,7 +1,7 @@
 import UIKit
 
 extension WatchViewController {
-    func activateMetaConstraints() {
+      func activateMetaConstraints() {
         let tl = titleLabel
         let cv = contentView
         let db = descriptionButton
@@ -9,19 +9,20 @@ extension WatchViewController {
         tl.setContentCompressionResistancePriority(.required, for: .vertical)
         db.setContentCompressionResistancePriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
-            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 12),
+            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 6),
             tl.leadingAnchor.constraint(equalTo: cv.leadingAnchor, constant: 16),
             tl.trailingAnchor.constraint(equalTo: cv.trailingAnchor, constant: -16),
-            metaLabel.topAnchor.constraint(equalTo: tl.bottomAnchor, constant: 6),
+            metaLabel.topAnchor.constraint(equalTo: tl.bottomAnchor, constant: 2),
             metaLabel.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             metaLabel.trailingAnchor.constraint(lessThanOrEqualTo: db.leadingAnchor, constant: -10),
             db.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
             db.centerYAnchor.constraint(equalTo: metaLabel.centerYAnchor),
-            dl.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 10),
+            dl.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 6),
             dl.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             dl.trailingAnchor.constraint(equalTo: tl.trailingAnchor)
         ])
     }
+
 
     func activateChannelConstraints() {
         let av = channelAvatarView
@@ -51,8 +52,8 @@ extension WatchViewController {
         }
 
         NSLayoutConstraint.activate(constraints)
-        channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 12)
-        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 12)
+        channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 6)
+        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: )
         channelTopToMeta?.isActive = true
     }
 
