@@ -1,239 +1,331 @@
 import Foundation
 import UIKit
 
-protocol PoTokenProvider: AnyObject {
-    func fetchSessionToken(
-        identifier: String,
-        client: String,
-        completion: @escaping (Result<String, Error>) -> Void
-    )
-    func invalidateToken(identifier: String)
-}
-
 final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
-    enum ProviderError: Error {
-        case notReady
-        case badResponse
-    }
-
     static let shared = RemotePoTokenService()
 
-    private let reqKey = "O43z0dpjhgX20SCx4KAo"
+    private let requestKey = "O43z0dpjhgX20SCx4KAo"
     private let apiKey = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
-    private let solverURL = "https://raw.githubusercontent.com/huynhsang0603/opaline-32bit/refs/heads/legacy/ios9-integration/solver/challenge_solver.html"
 
-    private var webView: UIWebView?
-    private var isBooting = false
-    private var isReady = false
-    private var renewAt: Date?
-    private var waiters: [(binding: String, key: String, cb: (Result<String, Error>) -> Void)] = []
-    private var cache: [String: (token: String, date: Date)] = [:]
     private let lock = NSLock()
+    private var webView: UIWebView?
+    private var safeScript: String?
+    private var program: String?
+    private var globalName: String?
+    private var renewAfter: Date?
+
+    private var started = false
+    private var ready = false
+    private var waiters: [(String, (Result<String, Error>) -> Void)] = []
+
+    private override init() {
+        super.init()
+    }
 
     func fetchSessionToken(
         identifier: String,
         client: String,
         completion: @escaping (Result<String, Error>) -> Void
     ) {
-        let binding = resolveBinding(fallback: identifier)
-        let key = "\(client)|\(binding)"
-        if let hit = getCached(key) {
-            AppLog.poToken("on-device cache hit for \(key)")
-            completion(.success(hit))
+        guard !identifier.isEmpty else {
+            completion(.failure(NSError(domain: "PoToken", code: 1, userInfo: nil)))
             return
         }
-        DispatchQueue.main.async { [weak self] in
-            self?.enqueueMint(binding: binding, key: key, completion: completion)
+
+        lock.lock()
+        let isReadyNow = ready && (renewAfter == nil || renewAfter! > Date())
+        if isReadyNow {
+            lock.unlock()
+            mintOnMain(identifier: identifier, completion: completion)
+            return
         }
-    }
 
-    func invalidateToken(identifier: String) {
-        lock.lock()
-        cache = cache.filter { !$0.key.hasSuffix("|\(identifier)") }
-        lock.unlock()
-    }
-
-    private func resolveBinding(fallback: String) -> String {
-            
-
-        return fallback
-    }
-
-    private func getCached(_ key: String) -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let item = cache[key], Date().timeIntervalSince(item.date) < 1800 else { return nil }
-        return item.token
-    }
-
-    private func storeCached(_ token: String, for key: String) {
-        lock.lock()
-        cache[key] = (token, Date())
-        lock.unlock()
-    }
-
-        private func enqueueMint(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
-        if isReady, let exp = renewAt, exp > Date() {
-            mintNow(binding: binding, key: key, completion: completion); return
+        waiters.append((identifier, completion))
+        let shouldStart = !started || (renewAfter != nil && renewAfter! <= Date())
+        if shouldStart {
+            started = true
+            ready = false
         }
-        waiters.append((binding: binding, key: key, cb: completion))
-        if !isBooting { bootWebView() }
-    }
+        lock.unlock()
 
-        
-    private func bootWebView() {
-        isBooting = true
-        isReady = false
-        loadSolverHTML { [weak self] html in
+        if shouldStart {
             DispatchQueue.main.async {
-                guard let self, let html else {
-                    self?.failAllWaiters(ProviderError.notReady)
-                    return
+                self.loadSolver()
+            }
+        }
+    }
+
+    // MARK: - Step 1: Load Solver HTML
+
+    private func loadSolver() {
+        let htmlPath = Bundle.main.path(forResource: "challenge_solver", ofType: "html")
+            ?? Bundle.main.path(forResource: "challenge_solver", ofType: "html", inDirectory: "solver")
+
+        guard let path = htmlPath,
+              let html = try? String(contentsOfFile: path, encoding: .utf8),
+              !html.isEmpty else {
+            AppLog.player("[PoToken] solver HTML not found in Bundle")
+            failAllWaiters()
+            return
+        }
+
+        if webView == nil {
+            let wv = UIWebView(frame: CGRect(x: -500, y: -500, width: 100, height: 100))
+            wv.delegate = self
+            if let window = UIApplication.shared.keyWindow ?? UIApplication.shared.windows.first {
+                window.addSubview(wv)
+            }
+            webView = wv
+        }
+
+        AppLog.player("[PoToken] loading solver (\(html.count / 1024) KB)")
+        webView?.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
+    }
+
+    // MARK: - UIWebViewDelegate
+
+    func webView(
+        _ webView: UIWebView,
+        shouldStartLoadWith request: URLRequest,
+        navigationType: UIWebViewNavigationType
+    ) -> Bool {
+        guard let urlStr = request.url?.absoluteString else { return true }
+
+        if urlStr.hasPrefix("status://") {
+            let status = String(urlStr.dropFirst("status://".count))
+                .removingPercentEncoding ?? ""
+            AppLog.player("[PoToken] status: \(status)")
+
+            if status == "scriptsLoaded" {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    self.requestChallenge()
                 }
-                if self.webView == nil {
-                   let wv = UIWebView(frame: CGRect(x: -500, y: -500, width: 100, height: 100))
-wv.delegate = self
-UIApplication.shared.keyWindow?.addSubview(wv)
-self.webView = wv
-wv.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))}
+            } else if status == "vmReady" {
+                askBotguard()
+            } else if status == "poReady" {
+                lock.lock()
+                ready = true
+                let pending = waiters
+                waiters.removeAll()
+                lock.unlock()
 
+                AppLog.player("[PoToken] minter ready, flushing \(pending.count) waiter(s)")
+                for (id, cb) in pending {
+                    mintOnMain(identifier: id, completion: cb)
+                }
             }
+            return false
         }
-    }
 
-           private func loadSolverHTML(completion: @escaping (String?) -> Void) {
-        if let path = Bundle.main.path(forResource: "challenge_solver", ofType: "html"),
-           let bundled = try? String(contentsOfFile: path, encoding: .utf8),
-           bundled.contains("mintPOToken") {
-            completion(bundled)
-            return
-        }
-        if let saved = UserDefaults.standard.string(forKey: "yt_po_solver_html"), saved.contains("mintPOToken") {
-            completion(saved)
-            return
-        }
-        guard let url = URL(string: solverURL) else { completion(nil); return }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            if let data, let html = String(data: data, encoding: .utf8), html.contains("mintPOToken") {
-                UserDefaults.standard.set(html, forKey: "yt_po_solver_html")
-                completion(html)
-            } else {
-                completion(nil)
+        if urlStr.hasPrefix("botguard-response://") {
+            let raw = String(urlStr.dropFirst("botguard-response://".count))
+            let answer = raw.removingPercentEncoding ?? ""
+            AppLog.player("[PoToken] botguard response: \(answer.count) chars")
+            DispatchQueue.global(qos: .userInitiated).async {
+                self.requestIntegrityToken(botguardResponse: answer)
             }
-        }.resume()
-    }
-
-
-   func webView(_ webView: UIWebView, shouldStartLoadWith request: URLRequest, navigationType: UIWebView.NavigationType) -> Bool {
-    guard let u = request.url?.absoluteString else { return true }
-    if u.hasPrefix("status://") {
-        let st = String(u.dropFirst(9))
-        if st == "scriptsLoaded" { fetchChallenge() }
-        else if st == "vmReady" { _ = webView.stringByEvaluatingJavaScript(from: "createPOSignalOutput()") }
-        else if st == "poReady" { isReady = true; isBooting = false; flushWaiters() }
-        return false
-    }
-    if u.hasPrefix("botguard-response://") {
-        let raw = String(u.dropFirst(20))
-        fetchIntegrityToken(bgResponse: raw.removingPercentEncoding ?? raw)
-        return false
-    }
-    return true
-}
-
-
-    private func fetchChallenge() {
-        postAttestation(method: "Create", body: ["request_key": reqKey]) { [weak self] json in
-            guard let self,
-                  let scrambled = json?.values.first(where: { ($0 as? String)?.count ?? 0 > 100 }) as? String,
-                  let parts = self.descramble(scrambled), parts.count >= 6,
-                  let program = parts[4] as? String,
-                  let globalName = parts[5] as? String else {
-                DispatchQueue.main.async { self?.failAllWaiters(ProviderError.badResponse) }
-                return
-            }
-            let script = (parts[1] as? [String])?.first(where: { !$0.isEmpty }) ?? (parts[1] as? String) ?? ""
-            DispatchQueue.main.async {
-               _ = self.webView?.stringByEvaluatingJavaScript(from: script)
-_ = self.webView?.stringByEvaluatingJavaScript(from: "runBotguardChallenge(\(self.jsonLit(program)), \(self.jsonLit(globalName)))")
-
-                   
-            }
+            return false
         }
+
+        return true
     }
 
-      private func fetchIntegrityToken(bgResponse: String) {
-        postAttestation(
-            method: "GenerateIT",
-            body: ["request_key": reqKey, "botguard_response": bgResponse]
-        ) { [weak self] json in
-            guard let self, let token = json?["integrityToken"] as? String, !token.isEmpty else {
-                DispatchQueue.main.async { self?.failAllWaiters(ProviderError.badResponse) }
-                return
-            }
-            let ttl = (json?["estimatedTtlSecs"] as? Double) ?? 3600
-            DispatchQueue.main.async {
-                self.renewAt = Date().addingTimeInterval(ttl * 0.8)
-                _ = self.webView?.stringByEvaluatingJavaScript(from: "processIntegrityToken(\(self.jsonLit(token)))")
-            }
+    func webView(_ webView: UIWebView, didFailLoadWithError error: Error) {
+        AppLog.player("[PoToken] webView load failed: \(error.localizedDescription)")
+        failAllWaiters()
+    }
+
+    // MARK: - Step 2: Create Challenge
+
+    private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
+        guard let url = URL(string: "https://youtube.com"),
+              let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
+            return nil
         }
-    }
 
-
-    private func mintNow(binding: String, key: String, completion: @escaping (Result<String, Error>) -> Void) {
-       
-        let tok = webView?.stringByEvaluatingJavaScript(from: "mintPOToken(\(jsonLit(binding)))") ?? ""
-if !tok.isEmpty { storeCached(tok, for: key); completion(.success(tok)) }
-else { completion(.failure(ProviderError.notReady)) }
- }
-           
-       
-        private func flushWaiters() {
-        let pending = waiters
-        waiters.removeAll()
-       for item in pending { mintNow(binding: item.binding, key: item.key, completion: item.cb) }
-    }
-
-    private func failAllWaiters(_ error: Error) {
-        isBooting = false
-        isReady = false
-        let pending = waiters
-        waiters.removeAll()
-        pending.forEach {$0.cb(.failure(error)) }
-    }
-
-    private func descramble(_ scrambled: String) -> [Any]? {
-        guard let raw = Data(base64Encoded: scrambled) else { return nil }
-        let decoded = Data(raw.map { $0 &+ 97 })
-        return (try? JSONSerialization.jsonObject(with: decoded)) as? [Any]
-    }
-
-    private func postAttestation(method: String, body: [String: Any], completion: @escaping ([String: Any]?) -> Void) {
-        guard let url = URL(string: "https://www.youtube.com/api/jnn/v1/\(method)?noauth=1"),
-              let payload = try? JSONSerialization.data(withJSONObject: body) else {
-            completion(nil)
-            return
-        }
-        var req = URLRequest(url: url, timeoutInterval: 20)
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
         req.httpMethod = "POST"
-        req.httpBody = payload
-        req.httpShouldHandleCookies = false
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
-        URLSession.shared.dataTask(with: req) { data, _, _ in
-            guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                completion(nil)
+        req.httpShouldHandleCookies = false
+        req.httpBody = bodyData
+
+        let sem = DispatchSemaphore(value: 0)
+        var resultJSON: [String: Any]?
+
+        URLSession.shared.dataTask(with: req) { data, response, error in
+            defer { sem.signal() }
+            if let error = error {
+                AppLog.player("[PoToken] \(method) net error: \(error.localizedDescription)")
                 return
             }
-            completion(json)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200...299).contains(status), let data = data else {
+                AppLog.player("[PoToken] \(method) HTTP \(status)")
+                return
+            }
+            resultJSON = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         }.resume()
+
+        _ = sem.wait(timeout: .now() + 16.0)
+        return resultJSON
     }
 
-    private func jsonLit(_ str: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: [str]),
-              let arr = String(data: data, encoding: .utf8),
-              arr.count >= 2 else { return "\"\"" }
-return String(arr.dropFirst().dropLast())
-}
+    private func requestChallenge() {
+        guard let json = askAttestation(method: "Create", body: ["request_key": requestKey]) else {
+            failAllWaiters()
+            return
+        }
+
+        var scrambled: String?
+        for value in json.values {
+            if let str = value as? String, str.count > 100 {
+                scrambled = str
+                break
+            }
+        }
+
+        guard let parts = descramble(scrambled), parts.count >= 6 else {
+            AppLog.player("[PoToken] descramble failed")
+            failAllWaiters()
+            return
+        }
+
+        var scriptStr: String?
+        if let arr = parts[1] as? [Any] {
+            for item in arr {
+                if let s = item as? String, !s.isEmpty {
+                    scriptStr = s
+                    break
+                }
+            }
+        } else if let s = parts[1] as? String {
+            scriptStr = s
+        }
+
+        guard let script = scriptStr, !script.isEmpty,
+              let prog = parts[4] as? String, !prog.isEmpty,
+              let gName = parts[5] as? String, !gName.isEmpty else {
+            AppLog.player("[PoToken] challenge missing program")
+            failAllWaiters()
+            return
+        }
+
+        lock.lock()
+        safeScript = script
+        program = prog
+        globalName = gName
+        lock.unlock()
+
+        AppLog.player("[PoToken] challenge ok (prog=\(prog.count) chars)")
+        DispatchQueue.main.async {
+            self.startProgram()
+        }
+    }
+
+    private func descramble(_ scrambled: String?) -> [Any]? {
+        guard let scrambled = scrambled, !scrambled.isEmpty,
+              let raw = Data(base64Encoded: scrambled), !raw.isEmpty else {
+            return nil
+        }
+        var bytes = [UInt8](raw)
+        for i in 0..<bytes.count {
+            bytes[i] = bytes[i] &+ 97
+        }
+        let plain = Data(bytes)
+        return (try? JSONSerialization.jsonObject(with: plain)) as? [Any]
+    }
+
+        // MARK: - Step 3: Run VM in UIWebView
+
+    private func startProgram() {
+        lock.lock()
+        let script = safeScript
+        let prog = program
+        let gName = globalName
+        safeScript = nil
+        program = nil
+        lock.unlock()
+
+        guard let script = script, let prog = prog, let gName = gName else { return }
+        _ = webView?.stringByEvaluatingJavaScript(from: script)
+
+        let escapedProg = prog.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let escapedName = gName.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+
+        let runJS = "(function(){try{runBotguardChallenge(\"\(escapedProg)\",\"\(escapedName)\");return 'ok';}catch(e){return 'err:'+e;}})()"
+        let res = webView?.stringByEvaluatingJavaScript(from: runJS) ?? "nil"
+        AppLog.player("[PoToken] startProgram: \(res)")
+    }
+
+    private func askBotguard() {
+        let js = "(function(){try{createPOSignalOutput();return 'ok';}catch(e){return 'err:'+e;}})()"
+        let res = webView?.stringByEvaluatingJavaScript(from: js) ?? "nil"
+        AppLog.player("[PoToken] askBotguard: \(res)")
+    }
+
+    // MARK: - Step 4: Generate Integrity Token
+
+    private func requestIntegrityToken(botguardResponse: String) {
+        guard let json = askAttestation(
+            method: "GenerateIT",
+            body: ["request_key": requestKey, "botguard_response": botguardResponse]
+        ),
+        let token = json["integrityToken"] as? String, !token.isEmpty else {
+            AppLog.player("[PoToken] GenerateIT failed")
+            failAllWaiters()
+            return
+        }
+
+        let ttl = (json["estimatedTtlSecs"] as? Int) ?? 3600
+        lock.lock()
+        renewAfter = Date().addingTimeInterval(Double(ttl) * 0.8)
+        lock.unlock()
+
+        AppLog.player("[PoToken] integrityToken ok (ttl=\(ttl)s)")
+        DispatchQueue.main.async {
+            let escaped = token.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+            let js = "(function(){try{processIntegrityToken(\"\(escaped)\");return 'ok';}catch(e){return 'err:'+e;}})()"
+            let res = self.webView?.stringByEvaluatingJavaScript(from: js) ?? "nil"
+            AppLog.player("[PoToken] processIntegrityToken: \(res)")
+        }
+    }
+
+    // MARK: - Step 5: Mint PO-Token
+
+    private func mintOnMain(
+        identifier: String,
+        completion: @escaping (Result<String, Error>) -> Void
+    ) {
+        DispatchQueue.main.async {
+            let escaped = identifier.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+            let js = "(function(){try{return mintPOToken(\"\(escaped)\")||'';}catch(e){return '';}})()"
+            let token = self.webView?.stringByEvaluatingJavaScript(from: js) ?? ""
+            if token.isEmpty {
+                AppLog.player("[PoToken] mint empty for \(identifier)")
+                completion(.failure(NSError(domain: "PoToken", code: 2, userInfo: nil)))
+            } else {
+                completion(.success(token))
+            }
+        }
+    }
+
+    private func failAllWaiters() {
+        lock.lock()
+        started = false
+        ready = false
+        let pending = waiters
+        waiters.removeAll()
+        lock.unlock()
+
+        let err = NSError(domain: "PoToken", code: 3, userInfo: nil)
+        for (_, cb) in pending {
+            cb(.failure(err))
+        }
+    }
 }
