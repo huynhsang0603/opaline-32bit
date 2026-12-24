@@ -53,7 +53,7 @@ extension WatchViewController {
 
         NSLayoutConstraint.activate(constraints)
         channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 6)
-        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: )
+        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 8)
         channelTopToMeta?.isActive = true
     }
 
