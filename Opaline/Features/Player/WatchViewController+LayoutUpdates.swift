@@ -148,6 +148,7 @@ extension WatchViewController {
         )
         if layout.itemSize != size {
             layout.itemSize = size
+            layout.invalidateLayout()
         }
         updateRelatedHeight(
             layout: layout,
