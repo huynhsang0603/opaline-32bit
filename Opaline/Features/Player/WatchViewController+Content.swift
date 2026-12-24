@@ -313,14 +313,18 @@ extension WatchViewController {
             related = allRelatedVideos
                 + related.filter { !known.contains($0.id) }
         }
-        isLoadingRelated = false
+               isLoadingRelated = false
         allRelatedVideos = related
         visibleRelatedVideos = Array(
             related.prefix(WatchPaging.relatedBatch)
         )
         populateQueueIfNeeded(from: page)
         refreshQueuePanel()
+        updateLayoutForSize()
+        
+        relatedCollectionView.collectionViewLayout.invalidateLayout()
         relatedCollectionView.reloadData()
+        relatedCollectionView.layoutIfNeeded()
         // Zeroed here and not only on the way out of the previous video: the
         // list is often handed its content while the sidebar has no size yet,
         // and when the frame grows from zero the flow layout answers with a
@@ -329,10 +333,6 @@ extension WatchViewController {
         relatedCollectionView.setContentOffset(.zero, animated: false)
     }
 
-    /// Which queue this page belongs to is decided by its playlist, not by
-    /// "is this video somewhere in the list": overlapping mixes used to
-    /// graft onto each other, and a plain video opened after a mix inherited
-    /// everything already played.
     private func populateQueueIfNeeded(
         from page: WatchPage
     ) {
