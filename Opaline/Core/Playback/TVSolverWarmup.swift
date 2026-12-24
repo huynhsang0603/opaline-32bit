@@ -37,13 +37,7 @@ enum TVSolverWarmup {
             AppLog.player("tvWarmup: PoToken \(token == nil ? "failed" : "warm")")
         }
 
-        SignatureTimestampService.shared.tvPlayerPath { jsPath in
-            guard let jsPath = jsPath else {
-                return
-            }
-            send(to: endpoint, jsPath: jsPath, transport: transport)
-        }
-    }
+       
 
         SignatureTimestampService.shared.tvPlayerPath { jsPath in
             guard let jsPath = jsPath else {
