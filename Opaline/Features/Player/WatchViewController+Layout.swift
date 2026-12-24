@@ -539,24 +539,4 @@ struct ActionBarItem {
 
 
 
-    /// The landscape sidebar hangs off the same safe-area top as the player, so
-    /// both take the push or the first related card slides under the nav bar.
-    private func applyTopOffset(_ offset: CGFloat) {
-        if abs(additionalSafeAreaInsets.top) > 0.5 {
-            additionalSafeAreaInsets.top = 0
-        }
-        if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
-            playerTopConstraint?.constant = offset
-        }
-        if abs((sidebarTopConstraint?.constant ?? 0) - offset) > 0.5 {
-            sidebarTopConstraint?.constant = offset
-        }
-    }
-}
-
-struct ActionBarItem {
-    let button: UIButton
-    let icon: String
-    let label: String?
-    var countLabel: UILabel?
-}
+   
