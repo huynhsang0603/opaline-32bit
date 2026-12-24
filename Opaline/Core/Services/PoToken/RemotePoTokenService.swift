@@ -147,28 +147,23 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
 
     // MARK: - Step 2: Create Challenge
 
-    private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
-       let endpoint = "https://youtube.com" + "/api/jnn/v1/" + method + "?noauth=1"
-       guard let url = URL(string: endpoint),
+   private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
+    let endpoint = "https://youtube.com" + method + "?noauth=1"
+    guard let url = URL(string: endpoint),
+          let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
+        return nil
+    }
 
-              let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
-            return nil
-        }
+    var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25.0)
+    req.httpMethod = "POST"
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+    req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
+    req.httpShouldHandleCookies = false
+    req.httpBody = bodyData
+    
+    // ... giữ nguyên phần URLSession bên dưới
 
-               var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
-        req.httpMethod = "POST"
-       req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
-
-        req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-        req.setValue("2", forHTTPHeaderField: "x-goog-api-format-version")
-        req.setValue("https://youtube.com", forHTTPHeaderField: "origin")
-        req.setValue("https://youtube.com", forHTTPHeaderField: "referer")
-        req.setValue("grpc-web-javascript/0.1", forHTTPHeaderField: "x-user-agent")
-        req.httpShouldHandleCookies = false
-        req.httpBody = bodyData
-
-        let sem = DispatchSemaphore(value: 0)
-        var resultJSON: [String: Any]?
 
         URLSession.shared.dataTask(with: req) { data, response, error in
             defer { sem.signal() }
