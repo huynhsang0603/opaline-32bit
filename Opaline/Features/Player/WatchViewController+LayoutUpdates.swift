@@ -48,28 +48,26 @@ extension WatchViewController {
 
     /// The size-dependent half of `updateLayoutForSize`, split out only to
     /// keep that function within the body-length limit.
-    private func reconfigureLayout(isLandscape: Bool, resolved: CGSize) {
+       private func reconfigureLayout(isLandscape: Bool, resolved: CGSize) {
         if isLandscape {
             activateLandscapeLayout()
         } else {
             activatePortraitLayout()
+        }
+        let expected = isLandscape ? landscapeRelatedLayout : portraitRelatedLayout
+        if relatedCollectionView.collectionViewLayout !== expected {
+            relatedCollectionView.setCollectionViewLayout(expected, animated: false)
         }
         if let sv = relatedCollectionView.superview {
             sv.setNeedsLayout()
             sv.layoutIfNeeded()
         }
         if relatedCollectionView.bounds.width > 0 {
-           setCollectionViewLayout(expected)
             updateRelatedLayout(isLandscape: isLandscape, containerSize: resolved)
         }
         layoutSheet(isLandscape: isLandscape)
-        // Swap last: applying a layout that still carries the item size from
-        // the previous width makes the flow layout complain.
-        let expected = isLandscape ? landscapeRelatedLayout : portraitRelatedLayout
-        if relatedCollectionView.collectionViewLayout !== expected {
-            relatedCollectionView.setCollectionViewLayout(expected, animated: false)
-        }
     }
+
 
     /// Moves the queue strip between spanning the page and spanning the
     /// sidebar.
