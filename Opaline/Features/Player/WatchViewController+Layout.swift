@@ -492,34 +492,25 @@ extension WatchViewController {
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
-        #if LEGACY_IOS9
-        let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
-        let barHeight: CGFloat = 44
-        let minTop = statusHeight + barHeight
-        if let navBar = navigationController?.navigationBar, !navBar.isHidden {
-            let navBarBottom = navBar.convert(
-                CGPoint(x: 0, y: navBar.bounds.height),
-                to: view
-            ).y
-            applyTopOffset(max(navBarBottom, minTop))
-        } else {
-            applyTopOffset(minTop)
-        }
-        #else
-        guard let navBar = navigationController?.navigationBar,
-              !navBar.isHidden
-        else {
-            applyTopOffset(0)
-            return
-        }
-        let navBarBottom = navBar.convert(
-            CGPoint(x: 0, y: navBar.bounds.height),
-            to: view
-        ).y
-        let safeTop = view.safeAreaInsets.top
-            - additionalSafeAreaInsets.top
-        applyTopOffset(max(0, navBarBottom - safeTop))
-        #endif
+        func adjustForFloatingNavBar() {
+     guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
+         return
+     }
+     #if LEGACY_IOS9
+     let statusHeight: CGFloat = UIApplication.shared.isStatusBarHidden ? 0 : 20
+     let barHeight: CGFloat = 44
+     let minTop = statusHeight + barHeight
+     if let navBar = navigationController?.navigationBar, !navBar.isHidden {
+         let navBarBottom = navBar.convert(
+             CGPoint(x: 0, y: navBar.bounds.height),
+             to: view
+         ).y
+         applyTopOffset(max(navBarBottom, minTop))
+     } else {
+         applyTopOffset(minTop)
+     }
+     #else
+
     }
 
 
