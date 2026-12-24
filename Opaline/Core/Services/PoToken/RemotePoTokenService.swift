@@ -54,9 +54,8 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     }
 
     private func resolveBinding(fallback: String) -> String {
-        if let channelId = UserDefaults.standard.string(forKey: "ownChannelId"), !channelId.isEmpty {
-            return channelId
-        }
+            
+
         return fallback
     }
 
