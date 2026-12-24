@@ -212,7 +212,8 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         failAllWaiters()
         return
     }
-    guard let blob = resArr.first as? String, blob.count > 100 else {
+            guard let blob = resArr.compactMap({ $0 as? String }).first(where: { $0.count > 100 }) else {
+
         AppLog.player("[PoToken] Create bad response: \(resArr)")
         failAllWaiters()
         return
@@ -281,13 +282,15 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     // MARK: - Step 4: Generate Integrity Token
 
     private func fetchIntegrityToken(bgResp: String) {
-        guard let resArr = sendJnn(api: "GenerateIT", payload: [requestKey, bgResp]),
-              let token = resArr.first as? String, !token.isEmpty else {
-            AppLog.player("[PoToken] GenerateIT failed")
+                      guard let resArr = sendJnn(api: "GenerateIT", payload: [requestKey, bgResp]),
+              let token = resArr.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) else {
+            AppLog.player("[PoToken] GenerateIT failed: \(String(describing: resArr))")
             failAllWaiters()
             return
         }
-        let ttl = (resArr.count > 1 ? resArr[1] as? Int : nil) ?? 3600
+        let ttl = resArr.compactMap({ $0 as? Int }).first ?? 3600
+
+
         lock.lock()
         renewAfter = Date().addingTimeInterval(Double(ttl) * 0.8)
         lock.unlock()
