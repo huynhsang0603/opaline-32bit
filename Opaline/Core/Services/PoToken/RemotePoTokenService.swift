@@ -281,15 +281,18 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
 
     // MARK: - Step 4: Generate Integrity Token
 
-    private func fetchIntegrityToken(bgResp: String) {
-                      guard let resArr = sendJnn(api: "GenerateIT", payload: [requestKey, bgResp]),
-              let token = resArr.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) else {
-            AppLog.player("[PoToken] GenerateIT failed: \(String(describing: resArr))")
+       private func fetchIntegrityToken(bgResp: String) {
+        guard let resArr = sendJnn(api: "GenerateIT", payload: [requestKey, bgResp]) else {
+            AppLog.player("[PoToken] GenerateIT returned nil")
+            failAllWaiters()
+            return
+        }
+        guard let token = resArr.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) else {
+            AppLog.player("[PoToken] GenerateIT failed: \(resArr)")
             failAllWaiters()
             return
         }
         let ttl = resArr.compactMap({ $0 as? Int }).first ?? 3600
-
 
         lock.lock()
         renewAfter = Date().addingTimeInterval(Double(ttl) * 0.8)
