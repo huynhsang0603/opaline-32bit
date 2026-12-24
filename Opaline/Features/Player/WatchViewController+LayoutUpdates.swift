@@ -59,6 +59,7 @@ extension WatchViewController {
             sv.layoutIfNeeded()
         }
         if relatedCollectionView.bounds.width > 0 {
+           setCollectionViewLayout(expected)
             updateRelatedLayout(isLandscape: isLandscape, containerSize: resolved)
         }
         layoutSheet(isLandscape: isLandscape)
