@@ -153,15 +153,13 @@ extension WatchViewController {
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
 
-        playerAspectConstraint = pc.heightAnchor.constraint(
-            equalTo: pc.widthAnchor,
-            multiplier: 9.0 / 16.0
-        )
-        playerAspectConstraint?.priority = UILayoutPriority(999)
-                let playerMinHeight = pc.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
-        playerMinHeight.priority = UILayoutPriority(999)
-        playerMinHeight.isActive = true
-        scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
+            playerAspectConstraint = pc.heightAnchor.constraint(
+         equalTo: pc.widthAnchor,
+         multiplier: 9.0 / 16.0
+     )
+     playerAspectConstraint?.priority = .required
+     scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
+
 
         
 
