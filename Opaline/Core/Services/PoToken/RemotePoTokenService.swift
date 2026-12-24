@@ -300,7 +300,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
 
         lock.lock()
         renewAfter = Date().addingTimeInterval(Double(ttl) * 0.8)
-        lastTtlSecs = Double(ttl) * 0.8
+       
         lock.unlock()
         AppLog.player("[PoToken] integrityToken ok (ttl=\(ttl)s)")
         DispatchQueue.main.async {
@@ -334,7 +334,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
        }
 
     }
-     }    
+        
 
       private func failAllWaiters() {
         lock.lock()
