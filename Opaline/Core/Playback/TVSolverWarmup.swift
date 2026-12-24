@@ -29,11 +29,7 @@ enum TVSolverWarmup {
             return
         }
         didWarm = true
-            static func warmIfNeeded(transport: HTTPTransport = ServiceContainer.transport) {
-        guard !didWarm, isUseful, let endpoint = AppURLs.NSolver.endpoint else {
-            return
-        }
-        didWarm = true
+           
 
         // Khởi động trước UIWebView + BotGuard VM để sẵn sàng mint PoToken trong 6ms khi bấm video đầu tiên
         let warmupID = UserDefaults.standard.string(forKey: "yt_visitor_data") ?? "Cgt6X2V4YW1wbGVfaw%3D%3D"
