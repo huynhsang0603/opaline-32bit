@@ -148,7 +148,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     // MARK: - Step 2: Create Challenge
 
    private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
-    let endpoint = "https://youtube.com" + method + "?noauth=1"
+    let endpoint = "https://youtube.com/api/jnn/v1/" + method + "?noauth=1"
     guard let url = URL(string: endpoint),
           let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
         return nil
@@ -163,6 +163,8 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     req.httpBody = bodyData
     
     // ... giữ nguyên phần URLSession bên dưới
+let sem = DispatchSemaphore(value: 0)
+var resultJSON: [String: Any]?
 
 
         URLSession.shared.dataTask(with: req) { data, response, error in
