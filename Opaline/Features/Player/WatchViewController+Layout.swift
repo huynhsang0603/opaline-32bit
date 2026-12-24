@@ -143,13 +143,12 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        pc.clipsToBounds = true
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
+        
         #if LEGACY_IOS9
         playerTopConstraint?
         #endif
 
-        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
 
