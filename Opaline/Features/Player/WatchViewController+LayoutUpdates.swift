@@ -1,17 +1,15 @@
 import UIKit
 
 extension WatchViewController {
-    static let relatedHeaderHeight: CGFloat = 32
+    static let relatedHeaderHeight: CGFloat = 104
 
     /// One column everywhere except an iPad in portrait, which has the width
     /// for two: the landscape sidebar is narrow, and on iPhone the related list
     /// matches the single-column feeds on Home and Subscriptions.
-    func relatedColumns(isLandscape: Bool) -> CGFloat {
-        if isLandscape || UIDevice.current.userInterfaceIdiom != .pad {
-            return 1
-        }
-        return 2
+        func relatedColumns(isLandscape: Bool) -> CGFloat {
+        return 1
     }
+
 
     func updateLayoutForSize(_ size: CGSize? = nil) {
         // While in fullscreen the player view lives in the window, not in our
