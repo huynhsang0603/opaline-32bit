@@ -1,5 +1,15 @@
 import Foundation
 import UIKit
+protocol PoTokenProvider: AnyObject {
+    func fetchSessionToken(
+        identifier: String,
+        client: String,
+        completion: @escaping (Result<String, Error>) -> Void
+    )
+}
+
+
+
 
 final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     static let shared = RemotePoTokenService()
@@ -87,7 +97,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     func webView(
         _ webView: UIWebView,
         shouldStartLoadWith request: URLRequest,
-        navigationType: UIWebViewNavigationType
+        navigationType: UIWebView.NavigationType
     ) -> Bool {
         guard let urlStr = request.url?.absoluteString else { return true }
 
