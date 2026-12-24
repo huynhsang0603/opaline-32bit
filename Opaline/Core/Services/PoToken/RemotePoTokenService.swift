@@ -146,7 +146,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     // MARK: - Step 2: Network & Descramble
 
     private func sendJnn(api: String, payload: Any) -> [Any]? {
-        let urlStr = "https://www.youtube.com" + api + "?noauth=1"
+        let urlStr = "https://www.youtube.com/api/jnn/v1/" + api + "?noauth=1"
         guard let url = URL(string: urlStr),
               let rawBody = try? JSONSerialization.data(withJSONObject: payload) else {
             return nil
