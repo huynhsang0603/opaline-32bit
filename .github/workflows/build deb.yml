@@ -21,8 +21,18 @@ jobs:
           file "$HOME/bin/ldid"
           echo "$HOME/bin" >> $GITHUB_PATH
           "$HOME/bin/ldid" 2>&1 | head -n 1 || true
+      - name: Cache Toolchain & SDK
+        id: tc-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/toolchain
+            ~/sdks
+          key: tc-ios15-v1
 
       - name: Download Xcode 13.2.1 Toolchain & iOS 15.2 SDK
+        if: steps.tc-cache.outputs.cache-hit != 'true'
+
         env:
           GH_TOKEN: ${{ secrets.TOOLCHAIN_TOKEN }}
         run: |
