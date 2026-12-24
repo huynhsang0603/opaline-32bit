@@ -1,9 +1,7 @@
 import Foundation
 import UIKit
 private var renewAfter: Date?
-private var started = false
-private var ready = false
-private var waiters: [(String, (Result<String, Error>) -> Void)] = []
+
 
 protocol PoTokenProvider: AnyObject {
     func fetchSessionToken(
@@ -332,10 +330,14 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
             if token.isEmpty {
                 AppLog.player("[PoToken] mint empty for \(identifier)")
                 completion(.failure(NSError(domain: "PoToken", code: 2, userInfo: nil)))
-            } else {
-                completion(.success(token))
-            }
-        }
+                  } else {
+           self.saveToken(token, for: identifier)
+           completion(.success(token))
+           DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+               self.releaseWebView()
+           }
+       }
+
     }
 
     private func failAllWaiters() {
@@ -345,13 +347,13 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         let pending = waiters
         waiters.removeAll()
         lock.unlock()
-
+       releaseWebView()
         let err = NSError(domain: "PoToken", code: 3, userInfo: nil)
         for (_, cb) in pending {
             cb(.failure(err))
         }
     }
-}
+
 
 
     private var lastTtlSecs: TimeInterval = 36000 // Mặc định 10 tiếng nếu chưa nhận ttl
@@ -387,4 +389,4 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
             AppLog.player("[PoToken] released UIWebView to free RAM")
         }
     }
-
+}
