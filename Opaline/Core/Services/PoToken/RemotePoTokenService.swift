@@ -79,7 +79,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
         }
 
         AppLog.player("[PoToken] loading solver (\(html.count / 1024) KB)")
-        webView?.loadHTMLString(html, baseURL: URL(string: "https://youtube.com"))
+        webView?.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))
     }
 
     // MARK: - UIWebViewDelegate
@@ -138,7 +138,7 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     // MARK: - Step 2: Create Challenge
 
     private func askAttestation(method: String, body: [String: Any]) -> [String: Any]? {
-        guard let url = URL(string: "https://youtube.com"),
+        guard let url = URL(string: "https://www.youtube.com"),
               let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
             return nil
         }
