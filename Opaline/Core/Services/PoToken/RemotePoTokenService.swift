@@ -198,34 +198,46 @@ final class RemotePoTokenService: NSObject, PoTokenProvider, UIWebViewDelegate {
     // MARK: - Step 2b: Create Challenge
 
     private func fetchChallenge() {
-        guard let resArr = sendJnn(api: "Create", payload: [requestKey]),
-              let blob = resArr.first as? String, blob.count > 100 else {
-            failAllWaiters()
-            return
-        }
-        guard let items = descramble(blob), items.count >= 6 else {
-            AppLog.player("[PoToken] descramble failed")
-            failAllWaiters()
-            return
-        }
-        let jsCode = (items[1] as? [Any])?.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) ?? (items[1] as? String)
-        guard let script = jsCode, !script.isEmpty,
-              let prog = items[4] as? String, !prog.isEmpty,
-              let gName = items[5] as? String, !gName.isEmpty else {
-            AppLog.player("[PoToken] challenge missing program")
-            failAllWaiters()
-            return
-        }
-        lock.lock()
-        safeScript = script
-        program = prog
-        globalName = gName
-        lock.unlock()
-        AppLog.player("[PoToken] challenge ok (prog=\(prog.count) chars)")
-        DispatchQueue.main.async {
-            self.startProgram()
-        }
+    guard let resArr = sendJnn(api: "Create", payload: [requestKey]) else {
+        AppLog.player("[PoToken] Create returned nil")
+        failAllWaiters()
+        return
     }
+    guard let blob = resArr.first as? String, blob.count > 100 else {
+        AppLog.player("[PoToken] Create bad response: \(resArr)")
+        failAllWaiters()
+        return
+    }
+    guard let items = descramble(blob) else {
+        AppLog.player("[PoToken] descramble returned nil")
+        failAllWaiters()
+        return
+    }
+    AppLog.player("[PoToken] descrambled count=\(items.count)")
+    guard items.count >= 6 else {
+        AppLog.player("[PoToken] items too short: \(items)")
+        failAllWaiters()
+        return
+    }
+    let jsCode = (items[1] as? [Any])?.compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) ?? (items[1] as? String)
+    guard let script = jsCode, !script.isEmpty,
+          let prog = items[4] as? String, !prog.isEmpty,
+          let gName = items[5] as? String, !gName.isEmpty else {
+        AppLog.player("[PoToken] challenge missing fields: \(items.map { type(of: $0) })")
+        failAllWaiters()
+        return
+    }
+    lock.lock()
+    safeScript = script
+    program = prog
+    globalName = gName
+    lock.unlock()
+    AppLog.player("[PoToken] challenge ok (prog=\(prog.count) chars)")
+    DispatchQueue.main.async {
+        self.startProgram()
+    }
+}
+
 
     // MARK: - Step 3: Run VM in UIWebView
 
