@@ -52,7 +52,7 @@ extension WatchViewController: UICollectionViewDataSource {
         }
         let isLandscape =
             view.bounds.width > view.bounds.height
-        cell.forceGridLayout = !isLandscape
+        cell.forceGridLayout = false
         cell.configure(with: video)
         configureChannelNavigation(for: cell, video: video)
         return cell
