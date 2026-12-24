@@ -150,7 +150,7 @@ extension WatchViewController {
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
 
         
-        playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
 
             playerAspectConstraint = pc.heightAnchor.constraint(
