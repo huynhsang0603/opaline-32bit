@@ -59,16 +59,13 @@ extension WatchViewController: UICollectionViewDataSource {
     }
 
     func collectionView(
-        _ collectionView: UICollectionView,
-        viewForSupplementaryElementOfKind kind: String,
-        at indexPath: IndexPath
-    )
-        -> UICollectionReusableView {
-        guard kind == UICollectionView
-            .elementKindSectionHeader
-        else {
-            return UICollectionReusableView()
-        }
+    _ collectionView: UICollectionView,
+    viewForSupplementaryElementOfKind kind: String,
+    at indexPath: IndexPath
+) -> UICollectionViewCell { // (Lưu ý: kiểu trả về là UICollectionReusableView)
+    return UICollectionReusableView()
+}
+
         let header = collectionView
             .dequeueReusableSupplementaryView(
                 ofKind: kind,
