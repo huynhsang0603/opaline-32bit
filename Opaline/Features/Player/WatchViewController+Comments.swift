@@ -232,18 +232,8 @@ extension WatchViewController {
         return rows
     }
 
-    func expandRelatedIfNeeded() {
-        
-    guard visibleRelatedVideos.count < allRelatedVideos.count else { return }
-    let nextCount = min(visibleRelatedVideos.count + 20, allRelatedVideos.count)
-    visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
-    relatedCollectionView.reloadData()
-    let isLandscape = view.bounds.width > view.bounds.height
-    updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
-}
-
-        guard visibleRelatedVideos.count
-                < allRelatedVideos.count else {
+        func expandRelatedIfNeeded() {
+        guard visibleRelatedVideos.count < allRelatedVideos.count else {
             return
         }
         let nextCount = min(
@@ -254,8 +244,10 @@ extension WatchViewController {
             allRelatedVideos.prefix(nextCount)
         )
         relatedCollectionView.reloadData()
-        view.setNeedsLayout()
+        let isLandscape = view.bounds.width > view.bounds.height
+        updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
     }
+
 
     /// Shows exactly one row: a skeleton while the first page is in flight,
     /// an empty message once it's known there is nothing, or one real
