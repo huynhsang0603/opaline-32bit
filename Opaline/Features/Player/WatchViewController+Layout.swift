@@ -541,26 +541,12 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 68).isAc
     /// bar still occupies ~50pt.  We measure the gap between the nav-bar
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
-              func adjustForFloatingNavBar() {
+             
+    func adjustForFloatingNavBar() {
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
-        guard let navBar = navigationController?.navigationBar,
-              !navBar.isHidden,
-              !(navigationController?.isNavigationBarHidden ?? false) else {
-            applyTopOffset(0)
-            return
-        }
-        let navBarBottom = navBar.convert(
-            CGPoint(x: 0, y: navBar.bounds.height),
-            to: view
-        ).y
-        #if LEGACY_IOS9
-        applyTopOffset(max(0, navBarBottom))
-        #else
-        let safeTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
-        applyTopOffset(max(0, navBarBottom - safeTop))
-        #endif
+        applyTopOffset(0)
     }
 
     /// The landscape sidebar hangs off the same safe-area top as the player, so
