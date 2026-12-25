@@ -129,7 +129,7 @@ extension WatchViewController {
             item.translatesAutoresizingMaskIntoConstraints = false
         }
         scrollView.alwaysBounceVertical = true
-        scrollView.delaysContentTouches = false
+        scrollView.delaysContentTouches = true
         // `canCancelContentTouches` is what takes the touch back from a
         // related card once the finger starts scrolling. The pan must be
         // allowed to cancel touches for that to reach the cell — without it
