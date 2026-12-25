@@ -136,6 +136,10 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
+        if #available(iOS 11.0, *) {
+    scrollView.contentInsetAdjustmentBehavior = .never
+}
+
               
         automaticallyAdjustsScrollViewInsets = false
         scrollView.contentInset = .zero
@@ -387,6 +391,9 @@ extension WatchViewController {
     // Đưa "Comments" vào làm dòng đầu tiên bên trong hộp bo tròn giống ảnh
     commentsStackView.addArrangedSubview(commentsHeaderStack)
     setupCommentsPreviewCard()
+        commentsPreviewCard.backgroundColor = UIColor(white: 0.94, alpha: 1.0)
+commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 68).isActive = true
+
 
     let expandTap = #selector(expandComments)
     for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
