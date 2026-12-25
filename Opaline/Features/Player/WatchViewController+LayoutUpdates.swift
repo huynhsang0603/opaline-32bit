@@ -3,50 +3,32 @@ import UIKit
 extension WatchViewController {
     static let relatedHeaderHeight: CGFloat = 0
 
-    /// One column everywhere except an iPad in portrait, which has the width
-    /// for two: the landscape sidebar is narrow, and on iPhone the related list
-    /// matches the single-column feeds on Home and Subscriptions.
-        func relatedColumns(isLandscape: Bool) -> CGFloat {
+    func relatedColumns(isLandscape: Bool) -> CGFloat {
         return 1
     }
 
-
     func updateLayoutForSize(_ size: CGSize? = nil) {
-        // While in fullscreen the player view lives in the window, not in our
-        // view hierarchy — skip layout until the user exits fullscreen.
         guard fullscreenSnapshot == nil else {
             return
         }
         let resolved = size ?? view.bounds.size
         let isLandscape = resolved.width > resolved.height
 
-        // Deliberately unconditional. Gating this on "the size changed"
-        // looks safe and is not: the rotation's completion pass re-runs it
-        // at the same size precisely to catch the collection view's bounds
-        // once they have settled (see `computeItemSize`). Skipping it left
-        // the related container sized from the pre-rotation width, i.e. a
-        // half-screen gap under the comments.
         reconfigureLayout(isLandscape: isLandscape, resolved: resolved)
 
-        // These are cheap and must run on every pass.
         relatedCollectionView.backgroundColor = ThemeManager.shared.background
         if !isLandscape {
             relatedCollectionView.alpha = 1
         }
         view.bringSubviewToFront(playerContainer)
         view.bringSubviewToFront(sidebarContainer)
-        // The portrait panel can overlap the player at its expanded detent —
-        // a no-op if it's currently attached to `sidebarContainer` instead
-        // (landscape) or not attached at all (collapsed).
         if let sheet = sheetView {
             view.bringSubviewToFront(sheet)
         }
         view.bringSubviewToFront(queueBar)
     }
 
-    /// The size-dependent half of `updateLayoutForSize`, split out only to
-    /// keep that function within the body-length limit.
-       private func reconfigureLayout(isLandscape: Bool, resolved: CGSize) {
+    private func reconfigureLayout(isLandscape: Bool, resolved: CGSize) {
         if isLandscape {
             activateLandscapeLayout()
         } else {
@@ -66,9 +48,6 @@ extension WatchViewController {
         layoutSheet(isLandscape: isLandscape)
     }
 
-
-    /// Moves the queue strip between spanning the page and spanning the
-    /// sidebar.
     private func activateQueueBarSlot(isLandscape: Bool) {
         guard queueBarSlot.isLandscape != isLandscape else {
             return
@@ -91,7 +70,6 @@ extension WatchViewController {
         sidebarBottomConstraint?.isActive = true
         sidebarWidthConstraint?.isActive = true
         sidebarContainer.isHidden = false
-               
 
         playerTrailingConstraint?.isActive = false
         playerToSidebarConstraint?.isActive = true
@@ -99,7 +77,7 @@ extension WatchViewController {
         bottomCommentsConstraint?.isActive = true
     }
 
-       func activatePortraitLayout() {
+    func activatePortraitLayout() {
         activateQueueBarSlot(isLandscape: false)
         bottomCommentsConstraint?.isActive = false
         scrollToSidebarConstraint?.isActive = false
@@ -109,7 +87,7 @@ extension WatchViewController {
         sidebarBottomConstraint?.isActive = false
         sidebarWidthConstraint?.isActive = false
         sidebarContainer.isHidden = true
-               
+
         playerContainer.isHidden = false
 
         playerToSidebarConstraint?.isActive = false
@@ -121,7 +99,6 @@ extension WatchViewController {
         adjustForFloatingNavBar()
         #endif
         moveRelatedCollection(toLandscape: false)
-        // Force multi-line labels to re-wrap at the new (wider) portrait width.
         metaLabel.invalidateIntrinsicContentSize()
         metaLabel.setNeedsLayout()
     }
@@ -133,10 +110,12 @@ extension WatchViewController {
         let layout = isLandscape
             ? landscapeRelatedLayout
             : portraitRelatedLayout
-        layout.minimumLineSpacing = 8
-        layout.minimumInteritemSpacing = isLandscape ? 0 : 6
+        layout.minimumLineSpacing = 10
+        layout.minimumInteritemSpacing = 0
+        // Căn lề trái/phải 16pt ở Portrait để mép trái thumbnail thẳng hàng với hộp Comments
+        let sideInset: CGFloat = isLandscape ? 8 : 16
         layout.sectionInset = UIEdgeInsets(
-            top: 0, left: 8, bottom: 12, right: 8
+            top: 0, left: sideInset, bottom: 12, right: sideInset
         )
         let size = computeItemSize(
             layout: layout,
@@ -159,15 +138,10 @@ extension WatchViewController {
         layout: UICollectionViewFlowLayout,
         isLandscape: Bool,
         containerSize: CGSize?
-    )
-        -> CGSize {
+    ) -> CGSize {
         let cols = relatedColumns(isLandscape: isLandscape)
-        let inset = layout.sectionInset.left
-            + layout.sectionInset.right
-        let spacing = layout.minimumInteritemSpacing
-            * (cols - 1)
-        // Swift 5.6 has no if-expressions; deferred initialisation keeps this
-        // a `let` without nesting a ternary inside a ternary.
+        let inset = layout.sectionInset.left + layout.sectionInset.right
+        let spacing = layout.minimumInteritemSpacing * (cols - 1)
         let baseWidth: CGFloat
         if let containerSize = containerSize {
             baseWidth = isLandscape
@@ -176,15 +150,12 @@ extension WatchViewController {
         } else {
             baseWidth = relatedCollectionView.bounds.width
         }
-        // The collection view can still be at its pre-transition width — iOS
-        // also resizes the app off-screen for the multitasking snapshot — and
-        // items wider than it make the flow layout complain. The transition's
-        // completion pass re-runs this against the settled bounds.
         let actual = relatedCollectionView.bounds.width
         let width = actual > 0 ? min(baseWidth, actual) : baseWidth
         let available = max(width - inset - spacing, 120)
         let itemWidth = floor(available / cols)
-        let itemHeight = itemWidth * (9.0 / 16.0) + 92
+        // Chiều cao cố định 104pt cho bố cục hàng ngang (thumbnail bên trái, chữ bên phải)
+        let itemHeight: CGFloat = 104
         return CGSize(width: itemWidth, height: itemHeight)
     }
 
@@ -195,9 +166,7 @@ extension WatchViewController {
     ) {
         let cols = relatedColumns(isLandscape: isLandscape)
         let si = layout.sectionInset
-        let relatedCount = CGFloat(
-            visibleRelatedVideos.count
-        )
+        let relatedCount = CGFloat(visibleRelatedVideos.count)
         func sectionHeight(_ count: CGFloat) -> CGFloat {
             let rows = count == 0 ? 0 : ceil(count / cols)
             return rows == 0 ? 0 : si.top + si.bottom
@@ -207,10 +176,6 @@ extension WatchViewController {
         }
         let total = sectionHeight(relatedCount)
             + WatchViewController.relatedHeaderHeight
-        // Portrait: related is always full height — the comments panel is a
-        // floating overlay above it now, not a slot swap (see
-        // `WatchViewController+CommentsPanel`). Landscape still swaps: the
-        // panel and related share the sidebar slot there.
         let desired = (isLandscape && isSheetExpanded) ? 0 : total
         if relatedSlot.height?.constant != desired {
             relatedSlot.height?.constant = desired
@@ -234,19 +199,11 @@ extension WatchViewController {
             NSLayoutConstraint.activate(relatedSlot.portrait)
         }
         relatedSlot.isLandscape = isLandscape
-        // `VideoCell` picks its layout from `forceGridLayout`, which is only
-        // set in `cellForItemAt`. Rotating changes the item size and relays
-        // the existing cells out, but never re-configures them, so cells
-        // built in landscape keep the horizontal arrangement inside a
-        // portrait grid box. Reloading re-runs the configuration; it costs
-        // one pass over the visible cells and only happens on rotation.
         relatedCollectionView.reloadData()
     }
 
     private func moveLandscapeRelated() {
         relatedCollectionView.isScrollEnabled = true
-        // Reset any scroll offset carried over from portrait so the first video is
-        // fully visible at the top of the sidebar when entering landscape.
         relatedCollectionView.setContentOffset(.zero, animated: false)
         sidebarContainer.addSubview(relatedCollectionView)
         let rv = relatedCollectionView
@@ -266,8 +223,7 @@ extension WatchViewController {
 extension WatchViewController {
     override func viewWillTransition(
         to size: CGSize,
-        with coordinator:
-        UIViewControllerTransitionCoordinator
+        with coordinator: UIViewControllerTransitionCoordinator
     ) {
         super.viewWillTransition(
             to: size,
@@ -278,11 +234,7 @@ extension WatchViewController {
                 guard let self = self else {
                     return
                 }
-                // On iPhone landscape *is* fullscreen: the rotation itself
-                // drives entering and leaving it.
                 self.syncFullscreenWithRotation(isLandscape: size.width > size.height)
-                // While in fullscreen the player view lives directly in the
-                // window; keep its frame in sync with the rotating window.
                 if self.fullscreenSnapshot != nil,
                    let window = self.view.window {
                     self.videoPlayerView?.frame = window.bounds
