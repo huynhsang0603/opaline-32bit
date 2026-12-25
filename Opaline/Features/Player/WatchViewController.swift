@@ -45,6 +45,9 @@ final class WatchViewController: UIViewController {
     var isSubscribed: Bool = false
     var allRelatedVideos: [Video] = []
     var visibleRelatedVideos: [Video] = []
+    var relatedContinuation: String?
+var isLoadingMoreRelated = false
+
     /// Top-level comments plus their loaded replies; `commentRows` is the
     /// flattened view of it that the table actually reads (rebuilt in
     /// `renderComments`, never recomputed per row).
