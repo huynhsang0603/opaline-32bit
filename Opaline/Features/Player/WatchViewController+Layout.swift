@@ -541,7 +541,7 @@ extension WatchViewController {
         guard let navBar = navigationController?.navigationBar,
               !navBar.isHidden,
               !(navigationController?.isNavigationBarHidden ?? false) else {
-            applyTopOffset(20)
+            applyTopOffset(0)
             return
         }
         let navBarBottom = navBar.convert(
