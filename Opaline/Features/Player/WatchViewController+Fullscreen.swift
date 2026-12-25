@@ -10,8 +10,7 @@ struct FullscreenSnapshot {
 
 extension WatchViewController {
    
-        return true
-    }
+   
 
     func enterFullscreen(playerView: VideoPlayerView, animated: Bool = true) {
         guard let window = view.window else {
