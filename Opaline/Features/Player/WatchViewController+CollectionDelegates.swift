@@ -215,6 +215,23 @@ extension WatchViewController: UIScrollViewDelegate {
         expandRelatedIfNeeded()
     }
 }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate {
+            checkBottomAndLoadMore(scrollView)
+        }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        checkBottomAndLoadMore(scrollView)
+    }
+
+    private func checkBottomAndLoadMore(_ scrollView: UIScrollView) {
+        guard scrollView === self.scrollView || scrollView === relatedCollectionView else { return }
+        let bottomEdge = scrollView.contentOffset.y + scrollView.bounds.height
+        if scrollView.contentSize.height > 0 && bottomEdge >= scrollView.contentSize.height - 500 {
+            expandRelatedIfNeeded()
+        }
+    }
 
 // MARK: - PlaybackContext
 
