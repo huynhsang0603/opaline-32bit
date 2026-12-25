@@ -130,7 +130,23 @@ extension WatchViewController {
         startSideEffects(for: page.video.id)
         view.setNeedsLayout()
     }
+    private func applyChannelInfo(from page: WatchPage) {
+        if let info = page.channelInfo {
+            if !info.title.isEmpty {
+                channelNameLabel.text = info.title
+            }
+            if let subCount = info.subscriberCountText, !subCount.isEmpty {
+                channelMetaLabel.text = subCount
+            }
+            if let avatarStr = info.avatarURL, let url = URL(string: avatarStr) {
+                channelAvatarView.setImage(url: url)
+            }
+        } else if !page.video.channelName.isEmpty {
+            channelNameLabel.text = page.video.channelName
+        }
+    }
 
+    
     /// RYD/SponsorBlock, playlist prefetch and the first comments page —
     /// kicked off once per video. `applyWatchPage` runs twice (cache, then
     /// network); everything above this is UI application and safe to
