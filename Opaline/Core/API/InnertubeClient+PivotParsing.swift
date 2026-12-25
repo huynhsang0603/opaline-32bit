@@ -65,7 +65,16 @@ extension InnertubeClient {
     /// `excludingIds` carries the queue as well as the video being watched:
     /// a playlist's own shelf sits in the same pivot, so without it the whole
     /// queue turns up a second time down in the related list.
-    
+        static func relatedFromPivot(
+        json: [String: Any],
+        excludingIds: Set<String>
+    ) -> [Video] {
+        var seen = excludingIds
+        return pivotSections(from: json)
+            .flatMap { extractPivotVideos(from: $0) }
+            .filter { seen.insert($0.id).inserted }
+    }
+
 
     static func relatedContinuationFromPivot(
         json: [String: Any],
