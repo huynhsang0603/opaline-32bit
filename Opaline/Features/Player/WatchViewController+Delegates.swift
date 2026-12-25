@@ -96,6 +96,8 @@ extension WatchViewController: VideoPlayerViewDelegate {
 
 // MARK: - Status bar / home indicator
 
+// MARK: - Status bar / home indicator
+
 extension WatchViewController {
     static var hidesStatusBarInFullscreen: Bool {
         UserDefaults.standard.object(
@@ -107,7 +109,7 @@ extension WatchViewController {
         videoPlayerView?.isFullscreen == true && !isLeavingFullscreen
     }
 
-      override var prefersStatusBarHidden: Bool {
+    override var prefersStatusBarHidden: Bool {
         return true
     }
 
@@ -121,11 +123,8 @@ extension WatchViewController {
     }
 }
 
-    @available(iOS 11.0, *)
-    override var prefersHomeIndicatorAutoHidden: Bool {
-        isPlayerFullscreen
-    }
-}
+
+    
 
 // MARK: - iPhone rotation-driven fullscreen
 
