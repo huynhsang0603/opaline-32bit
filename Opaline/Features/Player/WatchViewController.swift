@@ -247,6 +247,12 @@ final class WatchViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+         edgesForExtendedLayout = [] // Chặn tuyệt đối việc view bị trượt lên dưới thanh NavBar/StatusBar
+    
+    
+  
+    view.bringSubviewToFront(playerContainer) // Luôn giữ trình phát video nổi trên cùng
+    view.bringSubviewToFront(queueBa
         // The first video never passes through `loadVideoInternal`.
         applyResumePolicy(for: initialVideo)
         setupLayout()
