@@ -143,7 +143,7 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
+        playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
         // Use safe area for leading so content respects rounded corners in iPhone landscape.
         // In portrait there is no horizontal safe area inset so this is equivalent to
         // view.leadingAnchor on both iPhone and iPad.
@@ -157,7 +157,7 @@ extension WatchViewController {
         // Not required: in landscape fullscreen the player lives in the window
         // and this view keeps its portrait layout at landscape bounds, where a
         // 16:9 player plus the scroll view below it cannot fit.
-        playerAspectConstraint?.priority = UILayoutPriority(999)
+        playerAspectConstraint?.priority = .required
         scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
         sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
