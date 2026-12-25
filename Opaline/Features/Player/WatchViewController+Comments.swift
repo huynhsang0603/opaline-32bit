@@ -258,8 +258,9 @@ extension WatchViewController {
     ///
     /// Stays visible while the panel is open: everything under the player
     /// keeps its place and the panel simply slides over it.
-    func updateCommentsPreview() {
+       func updateCommentsPreview() {
         commentsStackView.arrangedSubviews.forEach {
+            guard $0 !== commentsHeaderStack else { return }
             commentsStackView.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
@@ -277,6 +278,7 @@ extension WatchViewController {
         commentPreviewContentView.configure(preview, linkDelegate: self)
         commentsStackView.addArrangedSubview(commentPreviewContentView)
     }
+
 
     private func renderPreviewSkeleton() {
         let row = UIView()
