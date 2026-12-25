@@ -68,7 +68,7 @@ extension InnertubeClient {
     static func relatedFromPivot(
         json: [String: Any],
         excludingIds: Set<String>
-    ) -> [Video] {
+    -> [Video] {
         var seen = excludingIds
         return pivotSections(from: json)
             .flatMap { extractPivotVideos(from: $0) }
