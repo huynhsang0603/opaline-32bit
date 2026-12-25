@@ -1,7 +1,7 @@
 import UIKit
 
 extension WatchViewController {
-    static let relatedHeaderHeight: CGFloat = 104
+    static let relatedHeaderHeight: CGFloat = 0
 
     /// One column everywhere except an iPad in portrait, which has the width
     /// for two: the landscape sidebar is narrow, and on iPhone the related list
