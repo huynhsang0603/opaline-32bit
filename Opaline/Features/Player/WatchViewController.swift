@@ -245,17 +245,15 @@ final class WatchViewController: UIViewController {
 
     // MARK: - View Lifecycle
 
-    override func viewDidLoad() {
+       override func viewDidLoad() {
         super.viewDidLoad()
-         edgesForExtendedLayout = [] // Chặn tuyệt đối việc view bị trượt lên dưới thanh NavBar/StatusBar
-    
-    
-  
-    view.bringSubviewToFront(playerContainer) // Luôn giữ trình phát video nổi trên cùng
-    view.bringSubviewToFront(queueBa
+        edgesForExtendedLayout = []
+
         // The first video never passes through `loadVideoInternal`.
         applyResumePolicy(for: initialVideo)
         setupLayout()
+        view.bringSubviewToFront(playerContainer)
+        view.bringSubviewToFront(queueBar)
         applyTheme()
         setupNavigationBar()
         loadInitialState()
@@ -268,6 +266,7 @@ final class WatchViewController: UIViewController {
         loadWatchPage()
         addNotificationObservers()
     }
+
 
     override func viewDidLayoutSubviews() {
         #if LEGACY_IOS9
