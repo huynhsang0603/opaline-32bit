@@ -26,7 +26,10 @@ extension WatchViewController: UICollectionViewDataSource {
     func collectionView(
         _ collectionView: UICollectionView,
         numberOfItemsInSection section: Int
-    ) -> Int {
+    )
+        -> Int {
+        // Placeholders while the page loads: an empty list would let the
+        // sidebar lay out at no height and come back scrolled.
         isLoadingRelated
             ? WatchPaging.relatedBatch
             : visibleRelatedVideos.count
@@ -35,7 +38,8 @@ extension WatchViewController: UICollectionViewDataSource {
     func collectionView(
         _ collectionView: UICollectionView,
         cellForItemAt indexPath: IndexPath
-    ) -> UICollectionViewCell {
+    )
+        -> UICollectionViewCell {
         guard let cell = collectionView.dequeueReusableCell(
             withReuseIdentifier: VideoCell.reuseId,
             for: indexPath
@@ -46,8 +50,9 @@ extension WatchViewController: UICollectionViewDataSource {
             cell.configureSkeleton()
             return cell
         }
-        // Giữ nguyên bố cục hàng ngang (thumbnail bên trái, tiêu đề bên phải)
-        cell.forceGridLayout = false
+        let isLandscape =
+            view.bounds.width > view.bounds.height
+        cell.forceGridLayout = !isLandscape
         cell.configure(with: video)
         configureChannelNavigation(for: cell, video: video)
         return cell
@@ -57,8 +62,33 @@ extension WatchViewController: UICollectionViewDataSource {
         _ collectionView: UICollectionView,
         viewForSupplementaryElementOfKind kind: String,
         at indexPath: IndexPath
-    ) -> UICollectionReusableView {
-        return UICollectionReusableView()
+    )
+        -> UICollectionReusableView {
+        guard kind == UICollectionView
+            .elementKindSectionHeader
+        else {
+            return UICollectionReusableView()
+        }
+        let header = collectionView
+            .dequeueReusableSupplementaryView(
+                ofKind: kind,
+                withReuseIdentifier:
+                PlaylistSectionHeaderView.reuseIdentifier,
+                for: indexPath
+            ) as? PlaylistSectionHeaderView
+            ?? PlaylistSectionHeaderView()
+        // Swift 5.6 has no if-expressions.
+        let title: String
+        if watchPage?.servedOffline ?? false {
+            title = "player.related.downloaded".localized
+        } else {
+            title = "player.related.title".localized
+        }
+        header.configure(
+            title: title,
+            color: ThemeManager.shared.primaryText
+        )
+        return header
     }
 }
 
@@ -68,7 +98,8 @@ extension WatchViewController: UICollectionViewDelegate {
     func collectionView(
         _ collectionView: UICollectionView,
         shouldSelectItemAt indexPath: IndexPath
-    ) -> Bool {
+    )
+        -> Bool {
         !isOuterScrollViewDragging
             && !scrollView.isDecelerating
     }
@@ -85,6 +116,8 @@ extension WatchViewController: UICollectionViewDelegate {
 }
 
 extension WatchViewController {
+    /// Related only — the queue lives in its own panel now
+    /// (`WatchViewController+Queue`). Shared with prefetching.
     func relatedVideo(at indexPath: IndexPath) -> Video? {
         visibleRelatedVideos[safe: indexPath.item]
     }
@@ -97,8 +130,12 @@ extension WatchViewController: UICollectionViewDelegateFlowLayout {
         _ collectionView: UICollectionView,
         layout collectionViewLayout: UICollectionViewLayout,
         referenceSizeForHeaderInSection section: Int
-    ) -> CGSize {
-        return .zero
+    )
+        -> CGSize {
+        CGSize(
+            width: collectionView.bounds.width,
+            height: WatchViewController.relatedHeaderHeight
+        )
     }
 }
 
@@ -135,6 +172,10 @@ extension WatchViewController: UIScrollViewDelegate {
         isOuterScrollViewDragging = false
     }
 
+    /// The sidebar gets its content while it still has no size, and when the
+    /// frame grows from zero UIKit hands the collection a proportional offset
+    /// — 384 pt into 98 pt of content. Any offset past the end is nonsense
+    /// nobody asked for, so it goes back to where it can legally sit.
     private func clampRelatedOffset(_ scrollView: UIScrollView) {
         guard !scrollView.isDragging, !scrollView.isDecelerating else {
             return
@@ -148,6 +189,9 @@ extension WatchViewController: UIScrollViewDelegate {
         scrollView.contentOffset.y = maxY
     }
 
+    /// Whichever view is carrying the related list: the page scroll in
+    /// portrait, the sidebar's own collection in landscape. Only the first
+    /// was ever asked, so a landscape sidebar stopped at the first batch.
     func scrollViewDidScroll(
         _ scrollView: UIScrollView
     ) {
@@ -159,13 +203,13 @@ extension WatchViewController: UIScrollViewDelegate {
         else {
             return
         }
-        guard !isLoadingRelated else {
-            return
-        }
-        let threshold: CGFloat = 500
-        let offset = scrollView.contentOffset.y + scrollView.bounds.height
+        let threshold: CGFloat = 400
+        let offset = scrollView.contentOffset.y
+            + scrollView.bounds.height
         let contentHeight = scrollView.contentSize.height
-        guard contentHeight > 0, offset >= contentHeight - threshold else {
+        guard contentHeight > 0,
+              offset >= contentHeight - threshold
+        else {
             return
         }
         expandRelatedIfNeeded()
