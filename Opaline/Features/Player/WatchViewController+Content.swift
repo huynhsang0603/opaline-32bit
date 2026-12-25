@@ -291,47 +291,42 @@ extension WatchViewController {
             }
         }
     }
-
     func applyRelatedVideos(from page: WatchPage) {
         var related = page.relatedVideos
-        // Up next leads the related list, except in a queue: there it is the
-        // next queued item and already sits in the section above.
         let queued = Set((page.playlistVideos ?? []).map(\.id))
         if let next = page.nextVideo, !queued.contains(next.id) {
             related.removeAll { $0.id == next.id }
             let enriched = enrichWithChannelId(next, from: related)
             related.insert(enriched, at: 0)
         }
-        // The page arrives twice — from the cache, then from the network —
-        // and YouTube's pivot differs between the two calls. Replacing the
-        // list would reshuffle it while it is being read, so what is already
-        // on screen stays put and only genuinely new videos are appended.
-        // In memory only: the merged list is this screen's, the cache keeps
-        // the response it was given.
         if !allRelatedVideos.isEmpty {
             let known = Set(allRelatedVideos.map(\.id))
             related = allRelatedVideos
                 + related.filter { !known.contains($0.id) }
         }
-               isLoadingRelated = false
+        isLoadingRelated = false
         allRelatedVideos = related
-        visibleRelatedVideos = Array(
-            related.prefix(WatchPaging.relatedBatch)
-        )
+
+        // Hiển thị sẵn ít nhất 12 video (hoặc giữ nguyên nếu người dùng đã cuộn mở rộng nhiều hơn)
+        let targetCount = max(visibleRelatedVideos.count, max(WatchPaging.relatedBatch, 12))
+        visibleRelatedVideos = Array(related.prefix(targetCount))
+
         populateQueueIfNeeded(from: page)
         refreshQueuePanel()
         updateLayoutForSize()
-        
+
         relatedCollectionView.collectionViewLayout.invalidateLayout()
         relatedCollectionView.reloadData()
         relatedCollectionView.layoutIfNeeded()
-        // Zeroed here and not only on the way out of the previous video: the
-        // list is often handed its content while the sidebar has no size yet,
-        // and when the frame grows from zero the flow layout answers with a
-        // proportional offset — 384 pt into 98 pt of content, i.e. the list
-        // opens somewhere in its middle.
+
+        // Bắt buộc ép scrollView cha tính lại contentSize mới trên iOS 10 để cuộn được xuống dưới
+        contentView.setNeedsLayout()
+        contentView.layoutIfNeeded()
+        scrollView.layoutIfNeeded()
+
         relatedCollectionView.setContentOffset(.zero, animated: false)
     }
+
 
     private func populateQueueIfNeeded(
         from page: WatchPage
