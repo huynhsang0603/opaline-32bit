@@ -155,21 +155,31 @@ extension WatchViewController: UIScrollViewDelegate {
         _ scrollView: UIScrollView,
         willDecelerate decelerate: Bool
     ) {
-        guard scrollView === self.scrollView else {
-            return
+        if scrollView === self.scrollView && !decelerate {
+            isOuterScrollViewDragging = false
         }
         if !decelerate {
-            isOuterScrollViewDragging = false
+            checkBottomAndLoadMore(scrollView)
         }
     }
 
     func scrollViewDidEndDecelerating(
         _ scrollView: UIScrollView
     ) {
-        guard scrollView === self.scrollView else {
+        if scrollView === self.scrollView {
+            isOuterScrollViewDragging = false
+        }
+        checkBottomAndLoadMore(scrollView)
+    }
+
+    private func checkBottomAndLoadMore(_ scrollView: UIScrollView) {
+        guard scrollView === self.scrollView || scrollView === relatedCollectionView else {
             return
         }
-        isOuterScrollViewDragging = false
+        let bottomEdge = scrollView.contentOffset.y + scrollView.bounds.height
+        if scrollView.contentSize.height > 0 && bottomEdge >= scrollView.contentSize.height - 500 {
+            expandRelatedIfNeeded()
+        }
     }
 
     /// The sidebar gets its content while it still has no size, and when the
@@ -203,7 +213,7 @@ extension WatchViewController: UIScrollViewDelegate {
         else {
             return
         }
-        let threshold: CGFloat = 400
+        let threshold: CGFloat = 500
         let offset = scrollView.contentOffset.y
             + scrollView.bounds.height
         let contentHeight = scrollView.contentSize.height
@@ -215,23 +225,6 @@ extension WatchViewController: UIScrollViewDelegate {
         expandRelatedIfNeeded()
     }
 }
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate {
-            checkBottomAndLoadMore(scrollView)
-        }
-    }
-
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        checkBottomAndLoadMore(scrollView)
-    }
-
-    private func checkBottomAndLoadMore(_ scrollView: UIScrollView) {
-        guard scrollView === self.scrollView || scrollView === relatedCollectionView else { return }
-        let bottomEdge = scrollView.contentOffset.y + scrollView.bounds.height
-        if scrollView.contentSize.height > 0 && bottomEdge >= scrollView.contentSize.height - 500 {
-            expandRelatedIfNeeded()
-        }
-    }
 
 // MARK: - PlaybackContext
 
