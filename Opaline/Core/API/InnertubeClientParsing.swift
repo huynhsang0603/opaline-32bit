@@ -38,11 +38,11 @@ extension InnertubeClient {
             playlistTitle: pivot?.title,
             playlistVideos: pivot?.videos,
             queueContinuation: pivot?.continuation,
-             shuffleParams: pivot?.shuffleParams
+             shuffleParams: pivot?.shuffleParams,
             relatedContinuation: relatedContinuationFromPivot(
                 json: json,
                 excludingVideoId: fb.id
-            ),
+            )
            
            
         )
