@@ -233,6 +233,15 @@ extension WatchViewController {
     }
 
     func expandRelatedIfNeeded() {
+        
+    guard visibleRelatedVideos.count < allRelatedVideos.count else { return }
+    let nextCount = min(visibleRelatedVideos.count + 20, allRelatedVideos.count)
+    visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
+    relatedCollectionView.reloadData()
+    let isLandscape = view.bounds.width > view.bounds.height
+    updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
+}
+
         guard visibleRelatedVideos.count
                 < allRelatedVideos.count else {
             return
