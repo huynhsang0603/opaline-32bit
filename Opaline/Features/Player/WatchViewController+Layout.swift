@@ -300,8 +300,26 @@ extension WatchViewController {
             )
         }
     }
+    
+    
+    func makeActionItem(
+        btn: UIButton,
+        iconName: String,
+        staticLabel: String?,
+        countLabel: UILabel? = nil
+    ) -> UIStackView {
+        if let img = LegacyAssets.image(iconName) {
+            let sz = CGSize(width: 22, height: 22)
+            let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
+                img.draw(in: CGRect(origin: .zero, size: sz))
+            }
+            btn.setImage(rendered.withRenderingMode(.alwaysTemplate), for: .normal)
+        }
+        btn.tintColor = ThemeManager.shared.primaryText
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         var views: [UIView] = [btn]
 
         if !isPad || (btn === likeButton && countLabel != nil) {
@@ -314,15 +332,13 @@ extension WatchViewController {
             views.append(label)
         }
 
-
-    let stack = UIStackView(arrangedSubviews: views)
-    stack.axis = isPad ? .horizontal : .vertical
-    stack.alignment = .center
-    stack.spacing = isPad ? 4 : 4
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    return stack
-}
-
+        let stack = UIStackView(arrangedSubviews: views)
+        stack.axis = isPad ? .horizontal : .vertical
+        stack.alignment = .center
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        return stack
+    }
 
     func setupCommentsSection() {
     let cv = contentView
