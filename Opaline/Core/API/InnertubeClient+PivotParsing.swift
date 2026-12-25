@@ -38,25 +38,37 @@ extension InnertubeClient {
         }
         return nil
     }
+    static func parseQueueContinuation(
+        _ json: [String: Any]
+    ) -> FeedPage? {
+        if let list = json.digDict(
+            "continuationContents",
+            "horizontalListContinuation"
+        ) {
+            return FeedPage(
+                videos: tileVideos(from: list),
+                continuation: continuationToken(from: list)
+            )
+        }
+
+        if let sectionList = json.digDict(
+            "continuationContents",
+            "sectionListContinuation"
+        ) {
+            let sections = sectionList["contents"] as? [[String: Any]] ?? []
+            let videos = sections.flatMap { extractPivotVideos(from: $0) }
+            return FeedPage(
+                videos: videos,
+                continuation: continuationToken(from: sectionList)
+            )
+        }
+
+        return nil
+    }
 
     /// A "Show more" page of the queue shelf, requested with the token the
     /// shelf (or the previous page) handed back.
-    static func parseQueueContinuation(
-        _ json: [String: Any]
-    )
-        -> FeedPage? {
-        guard let list = json.digDict(
-            "continuationContents",
-            "horizontalListContinuation"
-        ) else {
-            return nil
-        }
-        return FeedPage(
-            videos: tileVideos(from: list),
-            continuation: continuationToken(from: list)
-        )
-    }
-
+    
     /// The related list, in the order the server sent it: shelves top to
     /// bottom, items left to right. Read by sweeping the whole response for
     /// tile renderers instead, it came out in `Dictionary.values` order —
