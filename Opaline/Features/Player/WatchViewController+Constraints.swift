@@ -85,7 +85,7 @@ extension WatchViewController {
         NSLayoutConstraint.activate(relatedSlot.portrait)
     }
 
-    private func activateActionAndCommentConstraints(
+        private func activateActionAndCommentConstraints(
         titleLabel tl: UILabel,
         actionBar ab: UIStackView,
         commentsHeader hs: UIView,
@@ -94,32 +94,31 @@ extension WatchViewController {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         var constraints: [NSLayoutConstraint] = [
             ab.heightAnchor.constraint(equalToConstant: 46),
-            hs.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
-            hs.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
-            cs.topAnchor.constraint(equalTo: hs.bottomAnchor, constant: 8),
             cs.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
             cs.trailingAnchor.constraint(equalTo: tl.trailingAnchor)
         ]
 
         if isPad {
-            // Trên iPad: 5 nút hành động nối liền ngay bên phải nút Đăng ký (căn trái gọn gàng như ảnh mẫu)
+            // Trên iPad: 5 nút hành động đứng ngay bên phải nút Đăng ký, hộp Comments nối thẳng dưới Avatar kênh
             constraints.append(contentsOf: [
                 ab.centerYAnchor.constraint(equalTo: channelAvatarView.centerYAnchor),
                 ab.leadingAnchor.constraint(equalTo: subscribeButton.trailingAnchor, constant: 14),
-                ab.widthAnchor.constraint(equalToConstant: 280),
+                ab.widthAnchor.constraint(equalToConstant: 310),
                 ab.trailingAnchor.constraint(lessThanOrEqualTo: tl.trailingAnchor),
-                hs.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 14)
+                cs.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 14)
             ])
         } else {
-            // Trên iPhone: giữ nguyên bố cục 2 hàng
+            // Trên iPhone: giữ nguyên bố cục 2 hàng, hộp Comments nối dưới thanh Action
             constraints.append(contentsOf: [
                 ab.topAnchor.constraint(equalTo: channelAvatarView.bottomAnchor, constant: 14),
                 ab.leadingAnchor.constraint(equalTo: tl.leadingAnchor),
                 ab.trailingAnchor.constraint(equalTo: tl.trailingAnchor),
-                hs.topAnchor.constraint(equalTo: ab.bottomAnchor, constant: 14)
+                cs.topAnchor.constraint(equalTo: ab.bottomAnchor, constant: 14)
             ])
         }
 
         NSLayoutConstraint.activate(constraints)
+    }
+
     }
 }
