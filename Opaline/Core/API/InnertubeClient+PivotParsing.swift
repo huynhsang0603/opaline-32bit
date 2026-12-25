@@ -76,10 +76,19 @@ extension InnertubeClient {
     }
 
 
-    static func relatedContinuationFromPivot(
+      static func relatedContinuationFromPivot(
         json: [String: Any],
         excludingVideoId: String
     ) -> String? {
+        if let pivotSectionList = json.digDict(
+            "contents",
+            "singleColumnWatchNextResults",
+            "pivot",
+            "sectionListRenderer"
+        ), let sectionToken = continuationToken(from: pivotSectionList) {
+            return sectionToken
+        }
+
         for section in pivotSections(from: json) {
             let list = horizontalList(from: section)
             let videos = tileVideos(from: list)
@@ -92,7 +101,7 @@ extension InnertubeClient {
         }
         return nil
     }
-}
+
 
 
 
