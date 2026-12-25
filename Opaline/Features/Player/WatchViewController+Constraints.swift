@@ -61,11 +61,9 @@ extension WatchViewController {
         let ab = actionBar
         let cs = commentsStackView
         let cv = contentView
-        let hs = commentsHeaderStack
         activateActionAndCommentConstraints(
             titleLabel: tl,
             actionBar: ab,
-            commentsHeader: hs,
             commentsStack: cs
         )
         bottomCommentsConstraint = cs.bottomAnchor.constraint(equalTo: cv.bottomAnchor, constant: -16)
@@ -85,10 +83,9 @@ extension WatchViewController {
         NSLayoutConstraint.activate(relatedSlot.portrait)
     }
 
-        private func activateActionAndCommentConstraints(
+    private func activateActionAndCommentConstraints(
         titleLabel tl: UILabel,
         actionBar ab: UIStackView,
-        commentsHeader hs: UIView,
         commentsStack cs: UIStackView
     ) {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -118,7 +115,5 @@ extension WatchViewController {
         }
 
         NSLayoutConstraint.activate(constraints)
-    }
-
     }
 }
