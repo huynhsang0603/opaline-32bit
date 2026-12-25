@@ -155,9 +155,11 @@ extension WatchViewController {
             related = allRelatedVideos
                 + related.filter { !known.contains($0.id) }
         }
-        isLoadingRelated = false
-        allRelatedVideos = related
-        visibleRelatedVideos = related
+       isLoadingRelated = false
+isLoadingMoreRelated = false
+relatedContinuation = page.relatedContinuation
+allRelatedVideos = related
+visibleRelatedVideos = related
 
         populateQueueIfNeeded(from: page)
         refreshQueuePanel()
@@ -409,9 +411,12 @@ extension WatchViewController {
         // Loop is a property of the video you turned it on for.
         videoPlayerView?.isLooping = false
         watchPage = nil
-        isLoadingRelated = true
-        allRelatedVideos = []
-        visibleRelatedVideos = []
+       isLoadingRelated = true
+isLoadingMoreRelated = false
+relatedContinuation = nil
+allRelatedVideos = []
+visibleRelatedVideos = []
+
         sideEffectsStartedForVideoId = nil
         relatedCollectionView.reloadData()
         // The screen is reused for the next video, and in landscape the
