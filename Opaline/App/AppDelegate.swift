@@ -29,19 +29,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // The player has to know how the phone is held the moment it opens —
         // too late to start asking then.
         HeldOrientation.startTracking()
+       
         window = UIWindow(frame: UIScreen.main.bounds)
-        window?.rootViewController = makeSplashViewController()
+        if OAuthClient.shared.isSignedIn {
+            UserProfileStore.shared.load()
+            OAuthClient.shared.refreshIfStale()
+            showMain()
+            WatchProgressSyncService.shared.syncIfNeeded()
+        } else if OAuthClient.shared.isAnonymous {
+            showMain()
+        } else {
+            showMain()
+        }
         window?.makeKeyAndVisible()
         applyWindowTheme()
-        // Build the real UI while the splash is still covering the screen.
-        // Its fade is a Core Animation animation, so it keeps running on the
-        // render server even though this blocks the main thread for a while
-        // — the cold-start cost is paid behind the logo instead of in front
-        // of the user. Deferred by one turn so the splash gets its first
-        // frame out before we take the thread.
-        DispatchQueue.main.async { [weak self] in
-            self?.preloadMainIfNeeded()
-        }
 
         NotificationCenter.default.addObserver(
             self,
