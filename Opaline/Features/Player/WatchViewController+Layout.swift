@@ -218,6 +218,7 @@ extension WatchViewController {
 
         let backBtn = UIButton(type: .system)
         backBtn.setTitle("⌄", for: .normal)
+           backBtn.tag = 999
         backBtn.titleLabel?.font = UIFont.systemFont(ofSize: 22, weight: .bold)
         backBtn.contentEdgeInsets = UIEdgeInsets(top: -4, left: 0, bottom: 4, right: 0)
         backBtn.tintColor = .white
@@ -233,7 +234,7 @@ extension WatchViewController {
             sl.topAnchor.constraint(equalTo: ps.bottomAnchor, constant: 14),
             sl.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 24),
             sl.trailingAnchor.constraint(equalTo: pc.trailingAnchor, constant: -24),
-            backBtn.topAnchor.constraint(equalTo: pc.topAnchor, constant: 10),
+            backBtn.topAnchor.constraint(equalTo: pc.topAnchor, constant: 14),
             backBtn.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 12),
             backBtn.widthAnchor.constraint(equalToConstant: 32),
             backBtn.heightAnchor.constraint(equalToConstant: 32)
@@ -392,7 +393,7 @@ extension WatchViewController {
     commentsStackView.addArrangedSubview(commentsHeaderStack)
     setupCommentsPreviewCard()
         commentsPreviewCard.backgroundColor = UIColor(white: 0.94, alpha: 1.0)
-commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 68).isActive = true
+commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isActive = true
 
 
     let expandTap = #selector(expandComments)
