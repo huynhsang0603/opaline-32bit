@@ -267,10 +267,11 @@ extension WatchViewController {
         cv.addSubview(subscribeButton)
     }
 
-    func setupActionBar() {
+        func setupActionBar() {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         actionBar.axis = .horizontal
-        actionBar.distribution = .fillEqually
-        actionBar.spacing = 8
+        actionBar.distribution = isPad ? .fillProportionally : .fillEqually
+        actionBar.spacing = isPad ? 14 : 8
         actionBar.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(actionBar)
         buildActionBarItems()
@@ -286,6 +287,7 @@ extension WatchViewController {
         }
     }
 
+
     private func buildActionBarItems() {
         for item in actionBarItems {
             actionBar.addArrangedSubview(
@@ -299,36 +301,19 @@ extension WatchViewController {
         }
     }
 
-    func makeActionItem(
-    btn: UIButton,
-    iconName: String,
-    staticLabel: String?,
-    countLabel: UILabel? = nil
-) -> UIStackView {
-    if let img = LegacyAssets.image(iconName) {
-        let sz = CGSize(width: 22, height: 22)
-        let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
-            img.draw(in: CGRect(origin: .zero, size: sz))
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        var views: [UIView] = [btn]
+
+        if !isPad || (btn === likeButton && countLabel != nil) {
+            let label = countLabel ?? UILabel()
+            label.font = UIFont.systemFont(ofSize: isPad ? 13 : 11, weight: .medium)
+            label.textAlignment = .center
+            label.textColor = ThemeManager.shared.primaryText
+            label.text = staticLabel ?? "—"
+            label.translatesAutoresizingMaskIntoConstraints = false
+            views.append(label)
         }
-        btn.setImage(rendered.withRenderingMode(.alwaysTemplate), for: .normal)
-    }
-    btn.tintColor = ThemeManager.shared.primaryText
-    btn.translatesAutoresizingMaskIntoConstraints = false
-    btn.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
-    let isPad = UIDevice.current.userInterfaceIdiom == .pad
-    var views: [UIView] = [btn]
-
-    // Trên iPad: chỉ hiện số (Like/Dislike), ẩn chữ "Share / Save / Download" cho gọn giống ảnh
-    if !isPad || countLabel != nil {
-        let label = countLabel ?? UILabel()
-        label.font = UIFont.systemFont(ofSize: isPad ? 13 : 11, weight: .medium)
-        label.textAlignment = .center
-        label.textColor = ThemeManager.shared.primaryText
-        label.text = staticLabel ?? "—"
-        label.translatesAutoresizingMaskIntoConstraints = false
-        views.append(label)
-    }
 
     let stack = UIStackView(arrangedSubviews: views)
     stack.axis = isPad ? .horizontal : .vertical
