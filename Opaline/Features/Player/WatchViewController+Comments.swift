@@ -232,33 +232,21 @@ extension WatchViewController {
         return rows
     }
 
-       
-           func expandRelatedIfNeeded() {
-        let currentCount = visibleRelatedVideos.count
-        let totalCount = allRelatedVideos.count
-        guard currentCount < totalCount else {
+    func expandRelatedIfNeeded() {
+        guard visibleRelatedVideos.count
+                < allRelatedVideos.count else {
             return
         }
         let nextCount = min(
-            currentCount + max(WatchPaging.relatedBatch, 8),
-            totalCount
+            visibleRelatedVideos.count + WatchPaging.relatedBatch,
+            allRelatedVideos.count
         )
-        visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
-        UIView.performWithoutAnimation {
-            let indexPaths = (currentCount..<nextCount).map {
-                IndexPath(item: $0, section: 0)
-            }
-            relatedCollectionView.insertItems(at: indexPaths)
-            updateLayoutForSize()
-            contentView.setNeedsLayout()
-            contentView.layoutIfNeeded()
-            scrollView.layoutIfNeeded()
-        }
+        visibleRelatedVideos = Array(
+            allRelatedVideos.prefix(nextCount)
+        )
+        relatedCollectionView.reloadData()
+        view.setNeedsLayout()
     }
-
-
-
-
 
     /// Shows exactly one row: a skeleton while the first page is in flight,
     /// an empty message once it's known there is nothing, or one real
@@ -267,9 +255,8 @@ extension WatchViewController {
     ///
     /// Stays visible while the panel is open: everything under the player
     /// keeps its place and the panel simply slides over it.
-       func updateCommentsPreview() {
+    func updateCommentsPreview() {
         commentsStackView.arrangedSubviews.forEach {
-            guard $0 !== commentsHeaderStack else { return }
             commentsStackView.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
@@ -287,7 +274,6 @@ extension WatchViewController {
         commentPreviewContentView.configure(preview, linkDelegate: self)
         commentsStackView.addArrangedSubview(commentPreviewContentView)
     }
-
 
     private func renderPreviewSkeleton() {
         let row = UIView()
