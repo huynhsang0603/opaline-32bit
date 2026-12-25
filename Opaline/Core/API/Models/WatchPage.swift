@@ -34,6 +34,10 @@ struct WatchPage: Codable {
     /// the coding keys — a page read back from disk has no queue anyway.
     var queueContinuation: String?
     var shuffleParams: String?
+   
+    var relatedContinuation: String?
+    
+
     /// Set when this page came off the disk instead of the network, so the
     /// rail below the video can say what it is actually listing. Left out of
     /// the coding keys deliberately: it describes how a page was delivered,
