@@ -1,13 +1,13 @@
 import UIKit
 
 extension WatchViewController {
-    func activateMetaConstraints() {
+       func activateMetaConstraints() {
         let tl = titleLabel
         let cv = contentView
         let db = descriptionButton
         let dl = descriptionLabel
         NSLayoutConstraint.activate([
-            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 16),
+            tl.topAnchor.constraint(equalTo: cv.topAnchor, constant: 18),
             tl.leadingAnchor.constraint(equalTo: cv.leadingAnchor, constant: 16),
             tl.trailingAnchor.constraint(equalTo: cv.trailingAnchor, constant: -16),
             metaLabel.topAnchor.constraint(equalTo: tl.bottomAnchor, constant: 8),
@@ -22,6 +22,7 @@ extension WatchViewController {
             dl.trailingAnchor.constraint(equalTo: tl.trailingAnchor)
         ])
     }
+
 
     func activateChannelConstraints() {
         let av = channelAvatarView
