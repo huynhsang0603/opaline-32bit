@@ -245,10 +245,6 @@ final class WatchViewController: UIViewController {
 
     // MARK: - View Lifecycle
 
-      override var preferredStatusBarStyle: UIStatusBarStyle {
-        return .lightContent
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         // The first video never passes through `loadVideoInternal`.
