@@ -1,8 +1,7 @@
 import UIKit
 
 extension WatchViewController {
-    
-        func activateMetaConstraints() {
+    func activateMetaConstraints() {
         let tl = titleLabel
         let cv = contentView
         let db = descriptionButton
@@ -27,6 +26,52 @@ extension WatchViewController {
         ])
     }
 
+    func activateChannelConstraints() {
+        let av = channelAvatarView
+        let cn = channelNameLabel
+        let sb = subscribeButton
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        sb.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        var constraints: [NSLayoutConstraint] = [
+            av.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            av.widthAnchor.constraint(equalToConstant: 40),
+            av.heightAnchor.constraint(equalToConstant: 40),
+            cn.topAnchor.constraint(equalTo: av.topAnchor, constant: 1),
+            cn.leadingAnchor.constraint(equalTo: av.trailingAnchor, constant: 10),
+            cn.trailingAnchor.constraint(lessThanOrEqualTo: sb.leadingAnchor, constant: -10),
+            channelMetaLabel.topAnchor.constraint(equalTo: cn.bottomAnchor, constant: 2),
+            channelMetaLabel.leadingAnchor.constraint(equalTo: cn.leadingAnchor),
+            channelMetaLabel.trailingAnchor.constraint(equalTo: cn.trailingAnchor),
+            sb.centerYAnchor.constraint(equalTo: av.centerYAnchor)
+        ]
+
+        if isPad {
+            // Trên iPad: nút Đăng ký đứng ngay cạnh tên kênh
+            constraints.append(sb.leadingAnchor.constraint(equalTo: cn.trailingAnchor, constant: 12))
+        } else {
+            constraints.append(sb.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor))
+        }
+
+        NSLayoutConstraint.activate(constraints)
+        channelTopToMeta = av.topAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: 12)
+        channelTopToDesc = av.topAnchor.constraint(equalTo: descriptionLabel.bottomAnchor, constant: 12)
+        channelTopToMeta?.isActive = true
+    }
+
+    func activateBottomConstraints() {
+        let tl = titleLabel
+        let ab = actionBar
+        let cs = commentsStackView
+        let cv = contentView
+        activateActionAndCommentConstraints(
+            titleLabel: tl,
+            actionBar: ab,
+            commentsStack: cs
+        )
+        bottomCommentsConstraint = cs.bottomAnchor.constraint(equalTo: cv.bottomAnchor, constant: -16)
+        activateSlotConstraints(below: cs)
+    }
 
     private func activateSlotConstraints(below cs: UIStackView) {
         let cv = contentView
