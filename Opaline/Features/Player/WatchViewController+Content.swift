@@ -289,24 +289,7 @@ extension WatchViewController {
         }
     }
 
-   func expandRelatedIfNeeded() {
-    guard visibleRelatedVideos.count < allRelatedVideos.count else {
-        return
-    }
-    let nextCount = min(
-        visibleRelatedVideos.count + WatchPaging.relatedBatch,
-        allRelatedVideos.count
-    )
-    visibleRelatedVideos = Array(
-        allRelatedVideos.prefix(nextCount)
-    )
-    relatedCollectionView.reloadData()
-
-    // Thêm 2 dòng này thay cho view.setNeedsLayout():
-    let isLandscape = view.bounds.width > view.bounds.height
-    updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
-}
-
+   
         // The page arrives twice — from the cache, then from the network —
         // and YouTube's pivot differs between the two calls. Replacing the
         // list would reshuffle it while it is being read, so what is already
