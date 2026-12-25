@@ -92,12 +92,12 @@ extension WatchViewController {
 
         playerToSidebarConstraint?.isActive = false
         playerTrailingConstraint?.isActive = true
-        #if LEGACY_IOS9
+      
         automaticallyAdjustsScrollViewInsets = false
         scrollView.contentInset = .zero
         scrollView.scrollIndicatorInsets = .zero
         adjustForFloatingNavBar()
-        #endif
+  
         moveRelatedCollection(toLandscape: false)
         metaLabel.invalidateIntrinsicContentSize()
         metaLabel.setNeedsLayout()
