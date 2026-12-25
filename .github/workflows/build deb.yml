@@ -114,7 +114,39 @@ jobs:
           sips -z 180 180 /tmp/icon_fixed.png --out "$APP_DIR/AppIconLight@3x.png"
           rm -f "$APP_DIR/Assets.car" "$APP_DIR/LaunchScreen.nib"
 
-          rm -rf "$APP_DIR/LaunchScreen.storyboardc"
+          export APP_DIR
+          python3 -c '
+          import struct, zlib, subprocess, os
+
+          def make_png(path, w, h, rgb=(255, 255, 255)):
+              raw = b"".join(b"\x00" + bytes(rgb) * w for _ in range(h))
+              def chunk(tag, data):
+                  return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+              with open(path, "wb") as f:
+                  f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+          app_dir = os.environ["APP_DIR"]
+          plist = os.path.join(app_dir, "Info.plist")
+          specs = [
+              ("Default-568h@2x.png", 640, 1136, "{320, 568}", "Portrait", "8.0"),
+              ("Default-667h@2x.png", 750, 1334, "{375, 667}", "Portrait", "8.0"),
+              ("Default-736h@3x.png", 1242, 2208, "{414, 736}", "Portrait", "8.0"),
+              ("Default-Portrait@2x~ipad.png", 1536, 2048, "{768, 1024}", "Portrait", "7.0"),
+              ("Default-Landscape@2x~ipad.png", 2048, 1536, "{768, 1024}", "Landscape", "7.0"),
+          ]
+          subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Delete :UILaunchStoryboardName", plist], check=False)
+          subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Delete :UILaunchImages", plist], check=False)
+          subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Add :UILaunchImages array", plist], check=True)
+          for idx, (name, w, h, size_str, orient, min_os) in enumerate(specs):
+              make_png(os.path.join(app_dir, name), w, h, (255, 255, 255))
+              base = f":UILaunchImages:{idx}"
+              subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Add {base} dict", plist], check=True)
+              subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Add {base}:UILaunchImageName string {name[:-4]}", plist], check=True)
+              subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Add {base}:UILaunchImageSize string {size_str}", plist], check=True)
+              subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Add {base}:UILaunchImageOrientation string {orient}", plist], check=True)
+              subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Add {base}:UILaunchImageMinimumOSVersion string {min_os}", plist], check=True)
+          '
+
 
           mkdir -p "$APP_DIR/Frameworks"
           SWIFT_LIB=$(find -L "$HOME/toolchain" -path "*/iphoneos/*" -name "libswiftAVFoundation.dylib" | head -n 1 | xargs dirname)
