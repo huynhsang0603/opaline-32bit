@@ -96,8 +96,6 @@ extension WatchViewController: VideoPlayerViewDelegate {
 
 // MARK: - Status bar / home indicator
 
-// MARK: - Status bar / home indicator
-
 extension WatchViewController {
     static var hidesStatusBarInFullscreen: Bool {
         UserDefaults.standard.object(
@@ -110,11 +108,14 @@ extension WatchViewController {
     }
 
     override var prefersStatusBarHidden: Bool {
-        return true
+        isPlayerFullscreen && Self.hidesStatusBarInFullscreen
     }
 
+    /// Over fullscreen video the bar must be light regardless of theme —
+    /// `.default` is black-on-black there (looks "hidden", except a charging
+    /// battery icon).
     override var preferredStatusBarStyle: UIStatusBarStyle {
-        return .lightContent
+        isPlayerFullscreen ? .lightContent : ThemeManager.shared.statusBarStyle
     }
 
     @available(iOS 11.0, *)
@@ -122,9 +123,6 @@ extension WatchViewController {
         isPlayerFullscreen
     }
 }
-
-
-    
 
 // MARK: - iPhone rotation-driven fullscreen
 
