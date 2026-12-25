@@ -232,19 +232,41 @@ extension WatchViewController {
         return rows
     }
 
-         func expandRelatedIfNeeded() {
-      // 1. Hiện tiếp các video còn trong bộ nhớ trước
-      if visibleRelatedVideos.count < allRelatedVideos.count {
-          let nextCount = min(
-              visibleRelatedVideos.count + WatchPaging.relatedBatch,
-              allRelatedVideos.count
-          )
-          visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
-          relatedCollectionView.reloadData()
-          let isLandscape = view.bounds.width > view.bounds.height
-          updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
-          return
-      }
+          func expandRelatedIfNeeded() {
+        if visibleRelatedVideos.count < allRelatedVideos.count {
+            let nextCount = min(visibleRelatedVideos.count + 20, allRelatedVideos.count)
+            visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
+            relatedCollectionView.reloadData()
+            let isLandscape = view.bounds.width > view.bounds.height
+            updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
+            return
+        }
+
+        guard !isLoadingMoreRelated, let token = relatedContinuation, !token.isEmpty else { return }
+        isLoadingMoreRelated = true
+        let activeVideoId = watchPage?.video.id ?? initialVideo.id
+
+        client.fetchQueuePage(continuation: token) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self,
+                      (self.watchPage?.video.id ?? self.initialVideo.id) == activeVideoId else { return }
+                self.isLoadingMoreRelated = false
+                guard case let .success(nextPage) = result else { return }
+
+                self.relatedContinuation = nextPage.continuation
+                let existingIds = Set(self.allRelatedVideos.map(\.id) + [activeVideoId])
+                let appended = nextPage.videos.filter { !existingIds.contains($0.id) }
+                guard !appended.isEmpty else { return }
+
+                self.allRelatedVideos.append(contentsOf: appended)
+                self.visibleRelatedVideos = self.allRelatedVideos
+                self.relatedCollectionView.reloadData()
+                let isLandscape = self.view.bounds.width > self.view.bounds.height
+                self.updateRelatedLayout(isLandscape: isLandscape, containerSize: self.view.bounds.size)
+            }
+        }
+    }
+
 
       // 2. Hết video trong bộ nhớ -> gọi API tải thêm trang gợi ý tiếp theo
       guard !isLoadingMoreRelated,
