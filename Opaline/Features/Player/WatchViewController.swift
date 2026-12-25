@@ -245,6 +245,10 @@ final class WatchViewController: UIViewController {
 
     // MARK: - View Lifecycle
 
+      override var preferredStatusBarStyle: UIStatusBarStyle {
+        return .lightContent
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         // The first video never passes through `loadVideoInternal`.
@@ -260,8 +264,11 @@ final class WatchViewController: UIViewController {
             applyWatchPage(cached)
         }
         loadWatchPage()
-        addNotificationObservers()
-    }
+        addNotificationObservers() 
+        setNeedsStatusBarAppearanceUpdate()
+
+    } 
+
 
     override func viewDidLayoutSubviews() {
         #if LEGACY_IOS9
