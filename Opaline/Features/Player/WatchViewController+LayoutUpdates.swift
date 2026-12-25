@@ -104,6 +104,9 @@ extension WatchViewController {
         moveRelatedCollection(toLandscape: false)
         metaLabel.invalidateIntrinsicContentSize()
         metaLabel.setNeedsLayout()
+        titleLabel.preferredMaxLayoutWidth = view.bounds.width - 32
+titleLabel.invalidateIntrinsicContentSize()
+
     }
 
     func updateRelatedLayout(
