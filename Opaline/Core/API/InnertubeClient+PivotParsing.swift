@@ -76,6 +76,25 @@ extension InnertubeClient {
     }
 }
 
+static func relatedContinuationFromPivot(
+    json: [String: Any],
+    excludingVideoId: String
+) -> String? {
+    for section in pivotSections(from: json) {
+        let list = horizontalList(from: section)
+        let videos = tileVideos(from: list)
+        // Bỏ qua kệ playlist hiện tại (đã dùng cho queueContinuation)
+        if videos.contains(where: { $0.id == excludingVideoId }) {
+            continue
+        }
+        if let token = continuationToken(from: list) {
+            return token
+        }
+    }
+    return nil
+}
+
+
 // MARK: - Private Helpers
 
 private extension InnertubeClient {
