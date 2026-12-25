@@ -53,7 +53,7 @@ extension WatchViewController {
     func setupNavigationBar() {
         // Bar styling (appearance, tint, margins) is owned by
         // RotatingNavigationController so every bar lays out identically.
-        navigationController?.setNavigationBarHidden(false, animated: false)
+        navigationController?.setNavigationBarHidden(true, animated: false)
         updateLeftBarButton()
     }
 
@@ -136,6 +136,11 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
+              
+        automaticallyAdjustsScrollViewInsets = false
+        scrollView.contentInset = .zero
+        scrollView.scrollIndicatorInsets = .zero
+
         [scrollView, playerContainer, sidebarContainer, queueBar]
             .forEach { view.addSubview($0) }
         scrollView.addSubview(contentView)
@@ -196,7 +201,7 @@ extension WatchViewController {
         )
     }
 
-    func setupPlayerOverlays() {
+       func setupPlayerOverlays() {
         let ps = playerSpinner, sl = playerStatusLabel, pc = playerContainer
         [ps, sl].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         ps.startAnimating()
@@ -206,13 +211,39 @@ extension WatchViewController {
         sl.numberOfLines = 0
         sl.font = UIFont.systemFont(ofSize: 14)
         pc.addSubview(sl)
+
+        let backBtn = UIButton(type: .system)
+        backBtn.setTitle("⌄", for: .normal)
+        backBtn.titleLabel?.font = UIFont.systemFont(ofSize: 22, weight: .bold)
+        backBtn.contentEdgeInsets = UIEdgeInsets(top: -4, left: 0, bottom: 4, right: 0)
+        backBtn.tintColor = .white
+        backBtn.backgroundColor = UIColor(white: 0, alpha: 0.35)
+        backBtn.layer.cornerRadius = 16
+        backBtn.translatesAutoresizingMaskIntoConstraints = false
+        backBtn.addTarget(self, action: #selector(overlayBackTapped), for: .touchUpInside)
+        pc.addSubview(backBtn)
+
         NSLayoutConstraint.activate([
             ps.centerXAnchor.constraint(equalTo: pc.centerXAnchor),
             ps.centerYAnchor.constraint(equalTo: pc.centerYAnchor, constant: -10),
             sl.topAnchor.constraint(equalTo: ps.bottomAnchor, constant: 14),
             sl.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 24),
-            sl.trailingAnchor.constraint(equalTo: pc.trailingAnchor, constant: -24)
+            sl.trailingAnchor.constraint(equalTo: pc.trailingAnchor, constant: -24),
+            backBtn.topAnchor.constraint(equalTo: pc.topAnchor, constant: 10),
+            backBtn.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 12),
+            backBtn.widthAnchor.constraint(equalToConstant: 32),
+            backBtn.heightAnchor.constraint(equalToConstant: 32)
         ])
+    }
+
+    @objc private func overlayBackTapped() {
+        if !videoHistory.isEmpty {
+            goBack()
+        } else if let nav = navigationController, nav.viewControllers.count > 1 {
+            nav.popViewController(animated: true)
+        } else {
+            dismiss(animated: true, completion: nil)
+        }
     }
 
     func setupMetaViews() {
@@ -510,7 +541,7 @@ extension WatchViewController {
         guard let navBar = navigationController?.navigationBar,
               !navBar.isHidden,
               !(navigationController?.isNavigationBarHidden ?? false) else {
-            applyTopOffset(0)
+            applyTopOffset(20)
             return
         }
         let navBarBottom = navBar.convert(
