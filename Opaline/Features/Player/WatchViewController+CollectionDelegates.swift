@@ -104,6 +104,8 @@ extension WatchViewController: UICollectionViewDelegateFlowLayout {
 
 // MARK: - UIScrollViewDelegate
 
+// MARK: - UIScrollViewDelegate
+
 extension WatchViewController: UIScrollViewDelegate {
     func scrollViewWillBeginDragging(
         _ scrollView: UIScrollView
@@ -134,6 +136,44 @@ extension WatchViewController: UIScrollViewDelegate {
         }
         isOuterScrollViewDragging = false
     }
+
+    private func clampRelatedOffset(_ scrollView: UIScrollView) {
+        guard !scrollView.isDragging, !scrollView.isDecelerating else {
+            return
+        }
+        let maxY = max(
+            0, scrollView.contentSize.height - scrollView.bounds.height
+        )
+        guard scrollView.contentOffset.y > maxY else {
+            return
+        }
+        scrollView.contentOffset.y = maxY
+    }
+
+    func scrollViewDidScroll(
+        _ scrollView: UIScrollView
+    ) {
+        if scrollView === relatedCollectionView {
+            clampRelatedOffset(scrollView)
+        }
+        guard scrollView === self.scrollView
+            || scrollView === relatedCollectionView
+        else {
+            return
+        }
+        guard !isLoadingRelated else {
+            return
+        }
+        let threshold: CGFloat = 500
+        let offset = scrollView.contentOffset.y + scrollView.bounds.height
+        let contentHeight = scrollView.contentSize.height
+        guard contentHeight > 0, offset >= contentHeight - threshold else {
+            return
+        }
+        expandRelatedIfNeeded()
+    }
+}
+
 
     private func clampRelatedOffset(_ scrollView: UIScrollView) {
         guard !scrollView.isDragging, !scrollView.isDecelerating else {
