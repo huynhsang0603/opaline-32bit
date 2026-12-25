@@ -146,31 +146,28 @@ extension WatchViewController {
         loadComments()
     }
 
-    func applyChannelInfo(from page: WatchPage) {
-        if let channelInfo = page.channelInfo {
-            channelNameLabel.text = channelInfo.title.isEmpty
-                ? initialVideo.channelName
-                : channelInfo.title
-            channelMetaLabel.text = channelInfo.subscriberCountText
-            if let avatarStr = channelInfo.avatarURL,
-               let url = URL(string: avatarStr) {
-                channelAvatarView.setImage(url: url)
-            } else if let chId = page.video.channelId {
-                fetchChannelAvatar(channelId: chId)
-            }
-            return
+       func applyRelatedVideos(from page: WatchPage) {
+        var related = page.relatedVideos.map {
+            enrichWithChannelId($0, from: page.relatedVideos)
         }
-        let name = page.video.channelName.isEmpty
-            ? initialVideo.channelName
-            : page.video.channelName
-        channelNameLabel.text = name
-        channelMetaLabel.text = nil
-        if let chId = page.video.channelId {
-            fetchChannelAvatar(channelId: chId)
-        } else {
-            channelAvatarView.cancel()
+        if !allRelatedVideos.isEmpty {
+            let known = Set(allRelatedVideos.map(\.id))
+            related = allRelatedVideos
+                + related.filter { !known.contains($0.id) }
         }
+        isLoadingRelated = false
+        allRelatedVideos = related
+        visibleRelatedVideos = related
+
+        populateQueueIfNeeded(from: page)
+        refreshQueuePanel()
+        relatedCollectionView.reloadData()
+        relatedCollectionView.setContentOffset(.zero, animated: false)
+
+        let isLandscape = view.bounds.width > view.bounds.height
+        updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
     }
+
 
     func applySubscriptionState(from page: WatchPage) {
         let buttonText = page.subscribeButtonText
