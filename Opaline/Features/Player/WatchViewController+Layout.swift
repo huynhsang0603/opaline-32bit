@@ -53,7 +53,7 @@ extension WatchViewController {
     func setupNavigationBar() {
         // Bar styling (appearance, tint, margins) is owned by
         // RotatingNavigationController so every bar lays out identically.
-        navigationController?.setNavigationBarHidden(true, animated: false)
+        navigationController?.setNavigationBarHidden(false, animated: false)
         updateLeftBarButton()
     }
 
@@ -136,42 +136,29 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
-        if #available(iOS 11.0, *) {
-    scrollView.contentInsetAdjustmentBehavior = .never
-}
-
-              
-        automaticallyAdjustsScrollViewInsets = false
-        scrollView.contentInset = .zero
-        scrollView.scrollIndicatorInsets = .zero
-
         [scrollView, playerContainer, sidebarContainer, queueBar]
             .forEach { view.addSubview($0) }
         scrollView.addSubview(contentView)
         let pc = playerContainer, sv = scrollView
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
-                scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-
-        pc.clipsToBounds = true
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
-        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
+        // Use safe area for leading so content respects rounded corners in iPhone landscape.
+        // In portrait there is no horizontal safe area inset so this is equivalent to
+        // view.leadingAnchor on both iPhone and iPad.
+        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: safe.leadingAnchor)
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-
-
-
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-
-            playerAspectConstraint = pc.heightAnchor.constraint(
-         equalTo: pc.widthAnchor,
-         multiplier: 9.0 / 16.0
-     )
-     playerAspectConstraint?.priority = .required
-     scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
-
-
-
-
+        playerAspectConstraint = pc.heightAnchor.constraint(
+            equalTo: pc.widthAnchor,
+            multiplier: 9.0 / 16.0
+        )
+        // Not required: in landscape fullscreen the player lives in the window
+        // and this view keeps its portrait layout at landscape bounds, where a
+        // 16:9 player plus the scroll view below it cannot fit.
+        playerAspectConstraint?.priority = UILayoutPriority(999)
+        scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
         sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
         sidebarTrailingConstraint = sc.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
@@ -205,7 +192,7 @@ extension WatchViewController {
         )
     }
 
-       func setupPlayerOverlays() {
+    func setupPlayerOverlays() {
         let ps = playerSpinner, sl = playerStatusLabel, pc = playerContainer
         [ps, sl].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         ps.startAnimating()
@@ -215,40 +202,13 @@ extension WatchViewController {
         sl.numberOfLines = 0
         sl.font = UIFont.systemFont(ofSize: 14)
         pc.addSubview(sl)
-
-        let backBtn = UIButton(type: .system)
-        backBtn.setTitle("⌄", for: .normal)
-           backBtn.tag = 999
-        backBtn.titleLabel?.font = UIFont.systemFont(ofSize: 22, weight: .bold)
-        backBtn.contentEdgeInsets = UIEdgeInsets(top: -4, left: 0, bottom: 4, right: 0)
-        backBtn.tintColor = .white
-        backBtn.backgroundColor = UIColor(white: 0, alpha: 0.35)
-        backBtn.layer.cornerRadius = 16
-        backBtn.translatesAutoresizingMaskIntoConstraints = false
-        backBtn.addTarget(self, action: #selector(overlayBackTapped), for: .touchUpInside)
-        pc.addSubview(backBtn)
-
         NSLayoutConstraint.activate([
             ps.centerXAnchor.constraint(equalTo: pc.centerXAnchor),
             ps.centerYAnchor.constraint(equalTo: pc.centerYAnchor, constant: -10),
             sl.topAnchor.constraint(equalTo: ps.bottomAnchor, constant: 14),
             sl.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 24),
-            sl.trailingAnchor.constraint(equalTo: pc.trailingAnchor, constant: -24),
-            backBtn.topAnchor.constraint(equalTo: pc.topAnchor, constant: 14),
-            backBtn.leadingAnchor.constraint(equalTo: pc.leadingAnchor, constant: 12),
-            backBtn.widthAnchor.constraint(equalToConstant: 32),
-            backBtn.heightAnchor.constraint(equalToConstant: 32)
+            sl.trailingAnchor.constraint(equalTo: pc.trailingAnchor, constant: -24)
         ])
-    }
-
-    @objc private func overlayBackTapped() {
-        if !videoHistory.isEmpty {
-            goBack()
-        } else if let nav = navigationController, nav.viewControllers.count > 1 {
-            nav.popViewController(animated: true)
-        } else {
-            dismiss(animated: true, completion: nil)
-        }
     }
 
     func setupMetaViews() {
@@ -303,11 +263,10 @@ extension WatchViewController {
         cv.addSubview(subscribeButton)
     }
 
-        func setupActionBar() {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    func setupActionBar() {
         actionBar.axis = .horizontal
-        actionBar.distribution = isPad ? .fillProportionally : .fillEqually
-        actionBar.spacing = isPad ? 14 : 8
+        actionBar.distribution = .fillEqually
+        actionBar.spacing = 8
         actionBar.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(actionBar)
         buildActionBarItems()
@@ -323,7 +282,6 @@ extension WatchViewController {
         }
     }
 
-
     private func buildActionBarItems() {
         for item in actionBarItems {
             actionBar.addArrangedSubview(
@@ -336,14 +294,14 @@ extension WatchViewController {
             )
         }
     }
-    
-    
+
     func makeActionItem(
         btn: UIButton,
         iconName: String,
         staticLabel: String?,
         countLabel: UILabel? = nil
-    ) -> UIStackView {
+    )
+        -> UIStackView {
         if let img = LegacyAssets.image(iconName) {
             let sz = CGSize(width: 22, height: 22)
             let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
@@ -354,22 +312,14 @@ extension WatchViewController {
         btn.tintColor = ThemeManager.shared.primaryText
         btn.translatesAutoresizingMaskIntoConstraints = false
         btn.heightAnchor.constraint(equalToConstant: 28).isActive = true
-
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        var views: [UIView] = [btn]
-
-        if !isPad || (btn === likeButton && countLabel != nil) {
-            let label = countLabel ?? UILabel()
-            label.font = UIFont.systemFont(ofSize: isPad ? 13 : 11, weight: .medium)
-            label.textAlignment = .center
-            label.textColor = ThemeManager.shared.primaryText
-            label.text = staticLabel ?? "—"
-            label.translatesAutoresizingMaskIntoConstraints = false
-            views.append(label)
-        }
-
-        let stack = UIStackView(arrangedSubviews: views)
-        stack.axis = isPad ? .horizontal : .vertical
+        let label = countLabel ?? UILabel()
+        label.font = UIFont.systemFont(ofSize: 11)
+        label.textAlignment = .center
+        label.textColor = ThemeManager.shared.secondaryText
+        label.text = staticLabel ?? "—"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let stack = UIStackView(arrangedSubviews: [btn, label])
+        stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -377,39 +327,32 @@ extension WatchViewController {
     }
 
     func setupCommentsSection() {
-    let cv = contentView
-    for item in [commentsHeaderStack, commentsStackView] {
-        item.translatesAutoresizingMaskIntoConstraints = false
+        let cv = contentView
+        for item in [commentsHeaderStack, commentsStackView] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+        }
+        setupCommentsHeader()
+        cv.addSubview(commentsHeaderStack)
+        commentsStackView.axis = .vertical
+        commentsStackView.spacing = 12
+        commentsStackView.isUserInteractionEnabled = true
+        commentsStackView.isLayoutMarginsRelativeArrangement = true
+        commentsStackView.layoutMargins = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        setupCommentsPreviewCard()
+        // The whole section opens the panel — the header row, the card and
+        // the gaps between them, not just the comment text.
+        let expandTap = #selector(expandComments)
+        for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
+            area.isUserInteractionEnabled = true
+            area.addGestureRecognizer(
+                UITapGestureRecognizer(target: self, action: expandTap)
+            )
+        }
+        cv.addSubview(commentsStackView)
+        setupCommentsTableView()
+        setupCommentsPanel()
+        setupQueueBar()
     }
-    setupCommentsHeader()
-
-    commentsStackView.axis = .vertical
-    commentsStackView.spacing = 10
-    commentsStackView.isUserInteractionEnabled = true
-    commentsStackView.isLayoutMarginsRelativeArrangement = true
-    commentsStackView.layoutMargins = UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
-
-    // Đưa "Comments" vào làm dòng đầu tiên bên trong hộp bo tròn giống ảnh
-    commentsStackView.addArrangedSubview(commentsHeaderStack)
-    setupCommentsPreviewCard()
-        commentsPreviewCard.backgroundColor = UIColor(white: 0.94, alpha: 1.0)
-commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isActive = true
-
-
-    let expandTap = #selector(expandComments)
-    for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
-        area.isUserInteractionEnabled = true
-        area.addGestureRecognizer(
-            UITapGestureRecognizer(target: self, action: expandTap)
-        )
-    }
-
-    cv.addSubview(commentsStackView)
-    setupCommentsTableView()
-    setupCommentsPanel()
-    setupQueueBar()
-}
-
 
     /// The always-visible "Comments" title above the collapsed preview card
     /// — tap to expand. The panel that opens owns its own title + close.
@@ -419,7 +362,7 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isAc
         commentsHeaderStack.axis = .horizontal
         commentsHeaderStack.alignment = .center
         commentsHeaderStack.addArrangedSubview(commentsLabel)
- }
+    }
 
     private func setupCommentsTableView() {
         let tv = commentsTableView
@@ -473,9 +416,6 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isAc
         ])
     }
 
-
-
-
     private func setupCommentsPanel() {
         makeSheetDraggable(commentsPanel)
         commentsPanel.onSelectSort = { [weak self] index in
@@ -492,7 +432,6 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isAc
             action: #selector(handleSheetPan)
         )
         sheet.dragRegion.addGestureRecognizer(pan)
-
     }
 
     /// A UIStackView does not draw its own `backgroundColor` before iOS 14 —
@@ -511,30 +450,31 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isAc
             card.leadingAnchor.constraint(equalTo: commentsStackView.leadingAnchor),
             card.trailingAnchor.constraint(equalTo: commentsStackView.trailingAnchor)
         ])
-
-
-
-
     }
 
-   func setupRelatedCollection() {
-    let rv = relatedCollectionView
-    rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
-    rv.dataSource = self
-    rv.delegate = self
-    rv.translatesAutoresizingMaskIntoConstraints = false
-    rv.isScrollEnabled = false
-    rv.contentInsetAdjustmentBehavior = .never
-
-    // Bắt buộc tắt trên iOS 10 32-bit để chống khựng khi cuộn nhanh
-    if #available(iOS 10.0, *) {
-        rv.isPrefetchingEnabled = false
+    func setupRelatedCollection() {
+        let rv = relatedCollectionView
+        rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
+        rv.register(
+            PlaylistSectionHeaderView.self,
+            forSupplementaryViewOfKind: UICollectionView
+                .elementKindSectionHeader,
+            withReuseIdentifier:
+            PlaylistSectionHeaderView.reuseIdentifier
+        )
+        rv.dataSource = self
+        rv.delegate = self
+        rv.prefetchDataSource = self
+        rv.translatesAutoresizingMaskIntoConstraints = false
+        rv.isScrollEnabled = false
+        // Disable automatic inset adjustment: in portrait the outer scroll view manages
+        // all scrolling; in landscape the sidebar is already positioned below the nav bar
+        // via safeAreaLayoutGuide, so automatic adjustment would add a redundant top inset
+        // that pushes the first related video down or off-screen.
+        rv.contentInsetAdjustmentBehavior = .never
+        contentView.addSubview(rv)
+        relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
     }
-
-    contentView.addSubview(rv)
-    relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
-}
-
 
     /// The nav bar does not always contribute its height to
     /// `view.safeAreaInsets` — true for the iOS 26 Liquid Glass bar, and
@@ -542,12 +482,28 @@ commentsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: 84).isAc
     /// bar still occupies ~50pt.  We measure the gap between the nav-bar
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
-             
     func adjustForFloatingNavBar() {
+        // Never measure mid-transition: entering and leaving fullscreen moves
+        // the nav bar and this view in separate layout passes, and a reading
+        // taken between them is a phantom offset the size of the status bar —
+        // it drops the sidebar and everything under the player until the next
+        // pass takes it back.
         guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
             return
         }
-        applyTopOffset(0)
+        guard let navBar = navigationController?.navigationBar,
+              !navBar.isHidden
+        else {
+            applyTopOffset(0)
+            return
+        }
+        let navBarBottom = navBar.convert(
+            CGPoint(x: 0, y: navBar.bounds.height),
+            to: view
+        ).y
+        let safeTop = view.safeAreaInsets.top
+            - additionalSafeAreaInsets.top
+        applyTopOffset(max(0, navBarBottom - safeTop))
     }
 
     /// The landscape sidebar hangs off the same safe-area top as the player, so
