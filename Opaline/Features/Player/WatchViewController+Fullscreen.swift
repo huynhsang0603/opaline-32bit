@@ -9,7 +9,7 @@ struct FullscreenSnapshot {
 // MARK: - Fullscreen
 
 extension WatchViewController {
-    override var prefersStatusBarHidden: Bool {
+   
         return true
     }
 
