@@ -260,11 +260,8 @@ final class WatchViewController: UIViewController {
             applyWatchPage(cached)
         }
         loadWatchPage()
-        addNotificationObservers() 
-        setNeedsStatusBarAppearanceUpdate()
-
-    } 
-
+        addNotificationObservers()
+    }
 
     override func viewDidLayoutSubviews() {
         #if LEGACY_IOS9
