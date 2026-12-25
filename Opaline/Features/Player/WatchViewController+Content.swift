@@ -182,9 +182,12 @@ visibleRelatedVideos = related
         relatedCollectionView.reloadData()
         relatedCollectionView.setContentOffset(.zero, animated: false)
 
-        let isLandscape = view.bounds.width > view.bounds.height
+                let isLandscape = view.bounds.width > view.bounds.height
         updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
-    }
+
+        if allRelatedVideos.count < 12 {
+            expandRelatedIfNeeded()
+        }
 
 
     func applySubscriptionState(from page: WatchPage) {
