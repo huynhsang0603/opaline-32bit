@@ -469,8 +469,11 @@ extension WatchViewController {
         // rows before `resetComments()`/`loadInitialState()` render the new
         // one, so nothing from the old video is ever visible mid-switch.
         collapseComments()
-        commentsStackView.arrangedSubviews
-            .forEach { $0.removeFromSuperview() }
+        // Trong WatchViewController+Content.swift dòng 461:
+commentsStackView.arrangedSubviews
+    .filter { $0 !== commentsHeaderStack }
+    .forEach { $0.removeFromSuperview() }
+
         commentsTableView.reloadData()
     }
 
