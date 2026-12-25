@@ -233,14 +233,14 @@ extension WatchViewController {
     }
 
        
-        func expandRelatedIfNeeded() {
+           func expandRelatedIfNeeded() {
         let currentCount = visibleRelatedVideos.count
         let totalCount = allRelatedVideos.count
         guard currentCount < totalCount else {
             return
         }
         let nextCount = min(
-            currentCount + WatchPaging.relatedBatch,
+            currentCount + max(WatchPaging.relatedBatch, 8),
             totalCount
         )
         visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
@@ -250,10 +250,12 @@ extension WatchViewController {
             }
             relatedCollectionView.insertItems(at: indexPaths)
             updateLayoutForSize()
+            contentView.setNeedsLayout()
             contentView.layoutIfNeeded()
             scrollView.layoutIfNeeded()
         }
     }
+
 
 
 
