@@ -21,6 +21,9 @@ extension WatchViewController {
             relatedCollectionView.alpha = 1
         }
         view.bringSubviewToFront(playerContainer)
+        if let backBtn = playerContainer.viewWithTag(999) {
+            playerContainer.bringSubviewToFront(backBtn)
+        }
         view.bringSubviewToFront(sidebarContainer)
         if let sheet = sheetView {
             view.bringSubviewToFront(sheet)
@@ -92,12 +95,12 @@ extension WatchViewController {
 
         playerToSidebarConstraint?.isActive = false
         playerTrailingConstraint?.isActive = true
-      
+
         automaticallyAdjustsScrollViewInsets = false
         scrollView.contentInset = .zero
         scrollView.scrollIndicatorInsets = .zero
         adjustForFloatingNavBar()
-  
+
         moveRelatedCollection(toLandscape: false)
         metaLabel.invalidateIntrinsicContentSize()
         metaLabel.setNeedsLayout()
