@@ -189,7 +189,7 @@ visibleRelatedVideos = related
             expandRelatedIfNeeded()
         }
 
-
+ } 
     func applySubscriptionState(from page: WatchPage) {
         let buttonText = page.subscribeButtonText
             ?? (page.isSubscribed
