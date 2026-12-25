@@ -232,7 +232,8 @@ extension WatchViewController {
         return rows
     }
 
-         func expandRelatedIfNeeded() {
+       
+        func expandRelatedIfNeeded() {
         let currentCount = visibleRelatedVideos.count
         let totalCount = allRelatedVideos.count
         guard currentCount < totalCount else {
@@ -244,13 +245,16 @@ extension WatchViewController {
         )
         visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
         UIView.performWithoutAnimation {
-            updateLayoutForSize()
             let indexPaths = (currentCount..<nextCount).map {
                 IndexPath(item: $0, section: 0)
             }
             relatedCollectionView.insertItems(at: indexPaths)
+            updateLayoutForSize()
+            contentView.layoutIfNeeded()
+            scrollView.layoutIfNeeded()
         }
     }
+
 
 
 
