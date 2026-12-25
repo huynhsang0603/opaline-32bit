@@ -232,23 +232,26 @@ extension WatchViewController {
         return rows
     }
 
-      func expandRelatedIfNeeded() {
-        guard visibleRelatedVideos.count
-                < allRelatedVideos.count else {
+         func expandRelatedIfNeeded() {
+        let currentCount = visibleRelatedVideos.count
+        let totalCount = allRelatedVideos.count
+        guard currentCount < totalCount else {
             return
         }
         let nextCount = min(
-            visibleRelatedVideos.count + WatchPaging.relatedBatch,
-            allRelatedVideos.count
+            currentCount + WatchPaging.relatedBatch,
+            totalCount
         )
-        visibleRelatedVideos = Array(
-            allRelatedVideos.prefix(nextCount)
-        )
-        updateLayoutForSize()
-        relatedCollectionView.collectionViewLayout.invalidateLayout()
-        relatedCollectionView.reloadData()
-        relatedCollectionView.layoutIfNeeded()
+        visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
+        UIView.performWithoutAnimation {
+            updateLayoutForSize()
+            let indexPaths = (currentCount..<nextCount).map {
+                IndexPath(item: $0, section: 0)
+            }
+            relatedCollectionView.insertItems(at: indexPaths)
+        }
     }
+
 
 
     /// Shows exactly one row: a skeleton while the first page is in flight,
