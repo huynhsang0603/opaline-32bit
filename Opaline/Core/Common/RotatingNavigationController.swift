@@ -22,11 +22,13 @@ final class RotatingNavigationController: UINavigationController {
     /// bar auto-hidden on scroll the system would fall back to the
     /// screen's default (dark text), which vanishes on dark content.
     override var childForStatusBarStyle: UIViewController? {
-        nil
-    }
-    override var preferredStatusBarStyle: UIStatusBarStyle {
-        ThemeManager.shared.statusBarStyle
-    }
+    return topViewController
+}
+
+override var preferredStatusBarStyle: UIStatusBarStyle {
+    return topViewController?.preferredStatusBarStyle ?? ThemeManager.shared.statusBarStyle
+}
+
     @available(iOS 11.0, *)
     override var prefersHomeIndicatorAutoHidden: Bool {
         topViewController?.prefersHomeIndicatorAutoHidden ?? super.prefersHomeIndicatorAutoHidden
