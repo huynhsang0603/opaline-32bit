@@ -40,11 +40,14 @@ extension WatchViewController {
         // The portrait panel can overlap the player at its expanded detent —
         // a no-op if it's currently attached to `sidebarContainer` instead
         // (landscape) or not attached at all (collapsed).
-        if let sheet = sheetView {
-            view.bringSubviewToFront(sheet)
-        }
-        view.bringSubviewToFront(queueBar)
-    }
+       if let sheet = sheetView {
+    view.bringSubviewToFront(sheet)
+}
+view.bringSubviewToFront(playerContainer)
+view.bringSubviewToFront(sidebarContainer)
+view.bringSubviewToFront(queueBar)
+
+
 
     /// The size-dependent half of `updateLayoutForSize`, split out only to
     /// keep that function within the body-length limit.
