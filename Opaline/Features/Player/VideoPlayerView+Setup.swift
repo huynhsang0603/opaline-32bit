@@ -1,8 +1,9 @@
 // swiftlint:disable file_length
-
 import AVFoundation
 import AVKit
 import UIKit
+
+// MARK: - Setup
 
 extension VideoPlayerView {
     func performSetup() {
@@ -209,6 +210,7 @@ extension VideoPlayerView {
         configureAudioOnlyButton()
         configureLoopButton()
         activateTopBarConstraints()
+        minimizeButton.install(in: controlsView)
     }
 
     private func configurePipButton() {
@@ -539,15 +541,12 @@ extension VideoPlayerView: UIGestureRecognizerDelegate {
             }
             return true
         }
-        // `let window = window`, not the shorthand `let window`: that is
-        // Swift 5.7 and this downport builds on Apple Swift 5.4.2.
-        guard isFullscreen, let window = window else {
+        guard isFullscreen, let window else {
             return true
         }
         return touch.location(in: window).y > 60
     }
 }
-
 
 // MARK: - Layout
 
@@ -556,8 +555,6 @@ extension VideoPlayerView {
         super.layoutSubviews()
         // bounds+position instead of frame: frame is undefined while the
         // layer carries the pinch-zoom scale transform.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         playerLayer.bounds = bounds
         playerLayer.position = CGPoint(
             x: bounds.midX,
@@ -575,6 +572,5 @@ extension VideoPlayerView {
             width: bounds.width,
             height: 110
         )
-        CATransaction.commit()
     }
 }

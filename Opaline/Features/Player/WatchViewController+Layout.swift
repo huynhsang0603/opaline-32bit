@@ -35,27 +35,16 @@ extension WatchViewController {
         ]
     }
 
-    @available(iOS 11.0, *)
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         adjustForFloatingNavBar()
     }
 
-    #if LEGACY_IOS9
-    /// iOS 9 has no `viewSafeAreaInsetsDidChange`, so the override above is dead
-    /// code here and whatever it drove never ran. `viewDidLayoutSubviews` fires
-    /// whenever the bars change, which is the same set of moments that matter.
-    func legacyApplySafeAreaLayout() {
-        adjustForFloatingNavBar()
+    func setupNavigationBar() {
+        // No bar: the title is under the video anyway, and the collapse button
+        // lives on the player.
+        navigationController?.setNavigationBarHidden(true, animated: false)
     }
-    #endif
-
-   func setupNavigationBar() {
-    navigationController?.setNavigationBarHidden(true, animated: false)
-    updateLeftBarButton()
-}
-
-
 
     func addNotificationObservers() {
         let nc = NotificationCenter.default
@@ -129,7 +118,7 @@ extension WatchViewController {
             item.translatesAutoresizingMaskIntoConstraints = false
         }
         scrollView.alwaysBounceVertical = true
-        scrollView.delaysContentTouches = true
+        scrollView.delaysContentTouches = false
         // `canCancelContentTouches` is what takes the touch back from a
         // related card once the finger starts scrolling. The pan must be
         // allowed to cancel touches for that to reach the cell — without it
@@ -143,7 +132,7 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: view.topAnchor)
+        playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Use safe area for leading so content respects rounded corners in iPhone landscape.
         // In portrait there is no horizontal safe area inset so this is equivalent to
         // view.leadingAnchor on both iPhone and iPad.
@@ -157,7 +146,7 @@ extension WatchViewController {
         // Not required: in landscape fullscreen the player lives in the window
         // and this view keeps its portrait layout at landscape bounds, where a
         // 16:9 player plus the scroll view below it cannot fit.
-        playerAspectConstraint?.priority = .required
+        playerAspectConstraint?.priority = UILayoutPriority(999)
         scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
         sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
@@ -202,6 +191,9 @@ extension WatchViewController {
         sl.numberOfLines = 0
         sl.font = UIFont.systemFont(ofSize: 14)
         pc.addSubview(sl)
+        // The player view brings its own button and covers this one; until the
+        // first video loads, or when it fails to, there is no player view yet.
+        MinimizeButton().install(in: pc)
         NSLayoutConstraint.activate([
             ps.centerXAnchor.constraint(equalTo: pc.centerXAnchor),
             ps.centerYAnchor.constraint(equalTo: pc.centerYAnchor, constant: -10),
@@ -253,10 +245,7 @@ extension WatchViewController {
         subscribeButton.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
         subscribeButton.layer.cornerRadius = 18
         subscribeButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
-        // Subscribing works with no account now, so the button must not be
-        // born disabled: a disabled UIButton never fires its action, which
-        // is why the tap did nothing *and* logged nothing.
-        subscribeButton.isEnabled = SubscribeAction.isAvailable
+        subscribeButton.isEnabled = !OAuthClient.shared.isAnonymous
         let sel = #selector(subscribeButtonTapped)
         subscribeButton.addTarget(self, action: sel, for: .touchUpInside)
         subscribeButton.addTapFeedback()
@@ -302,7 +291,7 @@ extension WatchViewController {
         countLabel: UILabel? = nil
     )
         -> UIStackView {
-        if let img = LegacyAssets.image(iconName) {
+        if let img = UIImage(named: iconName) {
             let sz = CGSize(width: 22, height: 22)
             let rendered = UIGraphicsImageRenderer(size: sz).image { _ in
                 img.draw(in: CGRect(origin: .zero, size: sz))
@@ -341,6 +330,9 @@ extension WatchViewController {
         setupCommentsPreviewCard()
         // The whole section opens the panel — the header row, the card and
         // the gaps between them, not just the comment text.
+        // The preview is one big button: its text view would keep the taps that
+        // land on the comment for itself. Links work in the open panel.
+        commentPreviewContentView.isUserInteractionEnabled = false
         let expandTap = #selector(expandComments)
         for area in [commentsStackView, commentsHeaderStack, commentsLabel] {
             area.isUserInteractionEnabled = true
@@ -361,6 +353,9 @@ extension WatchViewController {
         commentsLabel.text = "player.comments.title".localized
         commentsHeaderStack.axis = .horizontal
         commentsHeaderStack.alignment = .center
+        // The gap above the card belongs to the header, so it takes taps too.
+        commentsHeaderStack.isLayoutMarginsRelativeArrangement = true
+        commentsHeaderStack.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: 12, right: 0)
         commentsHeaderStack.addArrangedSubview(commentsLabel)
     }
 

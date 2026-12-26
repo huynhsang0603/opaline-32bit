@@ -7,14 +7,14 @@ import UIKit
 private func formatVoteCount(_ count: Int) -> String {
     switch count {
     case 0 ..< 1_000:
-        return "\(count)"
+        "\(count)"
     case 1_000 ..< 1_000_000:
-        return String(
+        String(
             format: "%.1fK",
             Double(count) / 1_000
         )
     default:
-        return String(
+        String(
             format: "%.1fM",
             Double(count) / 1_000_000
         )
@@ -25,6 +25,8 @@ private func formatVoteCount(_ count: Int) -> String {
 
 extension WatchViewController {
     func loadInitialState() {
+        // Each video's numbers stand on their own.
+        PerfTrace.resetTallies()
         titleLabel.text = initialVideo.title
         metaLabel.text = buildMetaText(
             viewCount: initialVideo.viewCount,
@@ -58,14 +60,14 @@ extension WatchViewController {
         channelInfoStore.fetch(
             channelId: channelId
         ) { [weak self] result in
-            guard let self = self,
+            guard let self,
                   case let .success(info) = result,
                   let avatarStr = info.avatarURL,
                   let url = URL(string: avatarStr)
             else {
                 return
             }
-            self.channelAvatarView.setImage(url: url)
+            channelAvatarView.setImage(url: url)
         }
     }
 
@@ -110,18 +112,20 @@ extension WatchViewController {
     }
 
     func applyWatchPage(_ page: WatchPage) {
+        PerfTrace.measure("watch.applyPage") {
+            applyWatchPageSteps(page)
+        }
+    }
+
+    private func applyWatchPageSteps(_ page: WatchPage) {
         watchPage = page
         cache.setWatchPage(page, videoId: initialVideo.id)
-        title = page.video.title
         titleLabel.text = page.video.title
         metaLabel.text = buildMetaText(
             viewCount: page.video.viewCount,
             publishedAt: page.video.publishedAt
         )
         applyChannelInfo(from: page)
-        // The one place title, channel, avatar, thumbnail and duration are
-        // all correct — `initialVideo` is often a stub or an RSS card.
-        playbackFacade.localWatchRecorder.setMetadata(from: page)
         applySubscriptionState(from: page)
         applyEngagementData(from: page)
         applyTheme()
@@ -130,66 +134,78 @@ extension WatchViewController {
         startSideEffects(for: page.video.id)
         view.setNeedsLayout()
     }
-    private func applyChannelInfo(from page: WatchPage) {
-        if let info = page.channelInfo {
-            if !info.title.isEmpty {
-                channelNameLabel.text = info.title
-            }
-            if let subCount = info.subscriberCountText, !subCount.isEmpty {
-                channelMetaLabel.text = subCount
-            }
-            if let avatarStr = info.avatarURL, let url = URL(string: avatarStr) {
-                channelAvatarView.setImage(url: url)
-            }
-        } else if !page.video.channelName.isEmpty {
-            channelNameLabel.text = page.video.channelName
-        }
-    }
 
-    
     /// RYD/SponsorBlock, playlist prefetch and the first comments page —
     /// kicked off once per video. `applyWatchPage` runs twice (cache, then
     /// network); everything above this is UI application and safe to
     /// re-run, but these are one-shot network calls.
+    ///
+    /// Staggered (#127): landing all at once, their page updates pile onto
+    /// the first render and the player attach, which is where the start-up
+    /// stalls are. SponsorBlock goes first, a segment at 0:00 must skip.
     private func startSideEffects(for videoId: String) {
         guard sideEffectsStartedForVideoId != videoId else {
             return
         }
         sideEffectsStartedForVideoId = videoId
-        fetchExternalServiceData(videoId: videoId)
-        prefetchPlaylistOptions()
         resetComments()
-        loadComments()
+        if SponsorBlockService.enabled {
+            fetchSponsorSegments(videoId: videoId)
+        }
+        // ponytail: fixed delays, key off the first played frame if a slow
+        // device still stalls inside them.
+        afterStartup(1.5, videoId: videoId) { [weak self] in
+            if ReturnYouTubeDislikeService.enabled {
+                self?.fetchRYDVotes(videoId: videoId)
+            }
+            self?.prefetchPlaylistOptions()
+        }
+        afterStartup(3, videoId: videoId) { [weak self] in
+            self?.loadComments()
+        }
     }
 
-       func applyRelatedVideos(from page: WatchPage) {
-        var related = page.relatedVideos.map {
-            enrichWithChannelId($0, from: page.relatedVideos)
+    /// Runs `work` after `delay` unless the screen has moved to another
+    /// video by then.
+    private func afterStartup(
+        _ delay: TimeInterval,
+        videoId: String,
+        _ work: @escaping () -> Void
+    ) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard self?.sideEffectsStartedForVideoId == videoId else {
+                return
+            }
+            work()
         }
-        if !allRelatedVideos.isEmpty {
-            let known = Set(allRelatedVideos.map(\.id))
-            related = allRelatedVideos
-                + related.filter { !known.contains($0.id) }
+    }
+
+    func applyChannelInfo(from page: WatchPage) {
+        if let channelInfo = page.channelInfo {
+            channelNameLabel.text = channelInfo.title.isEmpty
+                ? initialVideo.channelName
+                : channelInfo.title
+            channelMetaLabel.text = channelInfo.subscriberCountText
+            if let avatarStr = channelInfo.avatarURL,
+               let url = URL(string: avatarStr) {
+                channelAvatarView.setImage(url: url)
+            } else if let chId = page.video.channelId {
+                fetchChannelAvatar(channelId: chId)
+            }
+            return
         }
-       isLoadingRelated = false
-isLoadingMoreRelated = false
-relatedContinuation = page.relatedContinuation
-allRelatedVideos = related
-visibleRelatedVideos = related
-
-        populateQueueIfNeeded(from: page)
-        refreshQueuePanel()
-        relatedCollectionView.reloadData()
-        relatedCollectionView.setContentOffset(.zero, animated: false)
-
-                let isLandscape = view.bounds.width > view.bounds.height
-        updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
-
-        if allRelatedVideos.count < 12 {
-            expandRelatedIfNeeded()
+        let name = page.video.channelName.isEmpty
+            ? initialVideo.channelName
+            : page.video.channelName
+        channelNameLabel.text = name
+        channelMetaLabel.text = nil
+        if let chId = page.video.channelId {
+            fetchChannelAvatar(channelId: chId)
+        } else {
+            channelAvatarView.cancel()
         }
+    }
 
- } 
     func applySubscriptionState(from page: WatchPage) {
         let buttonText = page.subscribeButtonText
             ?? (page.isSubscribed
@@ -199,33 +215,43 @@ visibleRelatedVideos = related
             buttonText,
             for: .normal
         )
-        // With no account the page always says false, so the local store is
-        // the only thing that knows — OR them rather than trusting either.
-        // Resolved through the same chain the button uses, or a channel
-        // subscribed to locally would still read as unsubscribed on reopen.
-        isSubscribed = SubscribeAction.isSubscribed(
-            channelId: subscribeTargetChannel?.id,
-            serverSays: page.isSubscribed
-        )
-        if isSubscribed, !page.isSubscribed {
-            subscribeButton.setTitle(
-                "common.subscribed".localized, for: .normal
-            )
-        }
+        isSubscribed = page.isSubscribed
         subscribeButton.isHidden = false
         descriptionText = page.description ?? ""
-        applyDescriptionText()
+        // Collapsed first, so the text view is left empty below.
         descriptionExpanded = false
+        applyDescriptionText()
         updateDescriptionUI()
     }
 
-    /// Rebuilds the description's attributed text — called both when the
-    /// video's description is applied and when the theme changes, since the
-    /// link color is baked into the attributed string. The linkify pass is
-    /// skipped when neither input changed since the last call (the watch
-    /// page landing twice, or a theme re-apply with the same text).
+    /// Rebuilds the description's attributed text — called when the
+    /// video's description is applied, when it is expanded or collapsed,
+    /// and when the theme changes, since the link color is baked into the
+    /// attributed string. Nothing is built while the description is
+    /// collapsed, and the linkify pass is skipped when neither input
+    /// changed since the last call (the watch page landing twice, or a
+    /// theme re-apply with the same text).
     func applyDescriptionText() {
+        PerfTrace.measure("watch.description") {
+            applyDescriptionTextSteps()
+        }
+    }
+
+    private func applyDescriptionTextSteps() {
         let theme = ThemeManager.shared
+        // Collapsed, the description is hidden — but hidden only stops it
+        // from being drawn. It is a non-scrolling `UITextView` with no
+        // height constraint, so the layout engine still asks it for an
+        // intrinsic size, and a text view answers that by laying out every
+        // glyph it holds. That whole pass used to run inside the layout
+        // that follows the watch page landing, which is where the stall
+        // reported in #127 sits. Empty while collapsed costs nothing; the
+        // text is built when the description is actually opened.
+        guard descriptionExpanded else {
+            descriptionLabel.attributedText = nil
+            descriptionAttributedCache = nil
+            return
+        }
         if let cached = descriptionAttributedCache,
            cached.text == descriptionText,
            cached.isDark == theme.isDark {
@@ -260,21 +286,12 @@ visibleRelatedVideos = related
         updateLikeDislikeUI()
     }
 
-    func fetchExternalServiceData(videoId: String) {
-        if ReturnYouTubeDislikeService.enabled {
-            fetchRYDVotes(videoId: videoId)
-        }
-        if SponsorBlockService.enabled {
-            fetchSponsorSegments(videoId: videoId)
-        }
-    }
-
     func fetchRYDVotes(videoId: String) {
         ReturnYouTubeDislikeService.shared.fetchVotes(
             videoId: videoId
         ) { [weak self] result in
             DispatchQueue.main.async {
-                guard let self = self,
+                guard let self,
                       self.watchPage?.video.id
                       == videoId
                 else {
@@ -295,7 +312,7 @@ visibleRelatedVideos = related
             videoId: videoId
         ) { [weak self] result in
             DispatchQueue.main.async {
-                guard let self = self,
+                guard let self,
                       self.watchPage?.video.id
                       == videoId
                 else {
@@ -310,8 +327,47 @@ visibleRelatedVideos = related
         }
     }
 
-   
-     
+    func applyRelatedVideos(from page: WatchPage) {
+        if applyDownloadsRail(for: page) {
+            return
+        }
+        var related = page.relatedVideos
+        // Up next leads the related list, except in a queue: there it is the
+        // next queued item and already sits in the section above.
+        let queued = Set((page.playlistVideos ?? []).map(\.id))
+        if let next = page.nextVideo, !queued.contains(next.id) {
+            related.removeAll { $0.id == next.id }
+            let enriched = enrichWithChannelId(next, from: related)
+            related.insert(enriched, at: 0)
+        }
+        // The page arrives twice — from the cache, then from the network —
+        // and YouTube's pivot differs between the two calls. Replacing the
+        // list would reshuffle it while it is being read, so what is already
+        // on screen stays put and only genuinely new videos are appended.
+        // In memory only: the merged list is this screen's, the cache keeps
+        // the response it was given.
+        if !allRelatedVideos.isEmpty {
+            let known = Set(allRelatedVideos.map(\.id))
+            related = allRelatedVideos
+                + related.filter { !known.contains($0.id) }
+        }
+        isLoadingRelated = false
+        allRelatedVideos = related
+        visibleRelatedVideos = Array(
+            related.prefix(WatchPaging.relatedBatch)
+        )
+        populateQueueIfNeeded(from: page)
+        refreshQueuePanel()
+        PerfTrace.measure("watch.relatedReload") {
+            relatedCollectionView.reloadData()
+        }
+        // Zeroed here and not only on the way out of the previous video: the
+        // list is often handed its content while the sidebar has no size yet,
+        // and when the frame grows from zero the flow layout answers with a
+        // proportional offset — 384 pt into 98 pt of content, i.e. the list
+        // opens somewhere in its middle.
+        relatedCollectionView.setContentOffset(.zero, animated: false)
+    }
 
     /// Which queue this page belongs to is decided by its playlist, not by
     /// "is this video somewhere in the list": overlapping mixes used to
@@ -351,6 +407,50 @@ visibleRelatedVideos = related
         queue.seekTo(videoId: page.video.id)
     }
 
+    /// A downloaded video plays the downloads list: the rail under it is
+    /// the rest of what is on the device, in that list's order, and playback
+    /// walks down it whether or not there is a network. Read from the store
+    /// on every page rather than handed over by the Downloads screen — the
+    /// queue is shared and a page arriving late empties it, which is how
+    /// which list you got came to depend on when the connection went away.
+    ///
+    /// A playlist, a mix or a hand-built queue is somebody's own order and
+    /// keeps the screen; only an idle player is handed the downloads.
+    private func applyDownloadsRail(for page: WatchPage) -> Bool {
+        guard DownloadStore.isDownloaded(page.video.id),
+              queue.videos.isEmpty || queue.isDownloads
+        else {
+            return false
+        }
+        // Rows that were only asked for have no file to play yet, and one
+        // download on its own is not a list to play through.
+        let list = DownloadStore.downloads()
+            .filter { DownloadStore.isDownloaded($0.id) }
+        guard list.count > 1,
+              list.contains(where: { $0.id == page.video.id })
+        else {
+            return false
+        }
+        if !queue.isDownloads {
+            queue.setQueue(
+                list,
+                playlistId: PlaybackQueue.downloadsPlaylistId,
+                title: "library.downloads".localized
+            )
+        }
+        queue.seekTo(videoId: page.video.id)
+        let others = queue.videos.filter { $0.id != page.video.id }
+        isLoadingRelated = false
+        allRelatedVideos = others
+        visibleRelatedVideos = Array(
+            others.prefix(WatchPaging.relatedBatch)
+        )
+        refreshQueuePanel()
+        relatedCollectionView.reloadData()
+        relatedCollectionView.setContentOffset(.zero, animated: false)
+        return true
+    }
+
     private func enrichWithChannelId(
         _ video: Video,
         from pool: [Video]
@@ -379,7 +479,6 @@ extension WatchViewController {
     func loadVideo(_ video: Video) {
         videoHistory.removeAll()
         loadVideoInternal(video)
-        updateLeftBarButton()
     }
 
     /// Navigate within player (related, autoplay) — pushes current to history.
@@ -387,7 +486,6 @@ extension WatchViewController {
         let current = watchPage?.video ?? initialVideo
         videoHistory.append(current)
         loadVideoInternal(video, keepFullscreen: isPlayerFullscreen)
-        updateLeftBarButton()
         updateTransportAvailability()
     }
 
@@ -396,7 +494,6 @@ extension WatchViewController {
         guard let previous = videoHistory.popLast()
         else { return }
         loadVideoInternal(previous)
-        updateLeftBarButton()
         updateTransportAvailability()
     }
 
@@ -427,15 +524,19 @@ extension WatchViewController {
     }
 
     func resetVideoState() {
-        // Loop is a property of the video you turned it on for.
+        // Loop and the picked subtitle size are properties of the video you
+        // set them for.
         videoPlayerView?.isLooping = false
+        videoPlayerView?.subtitleSizeOverride = nil
+        // Cues outlive the player item, so the last video's would play on
+        // over this one.
+        captionTracks = []
+        deactivateSubtitles()
         watchPage = nil
-       isLoadingRelated = true
-isLoadingMoreRelated = false
-relatedContinuation = nil
-allRelatedVideos = []
-visibleRelatedVideos = []
-
+        hasSeenPlaybackError = false
+        isLoadingRelated = true
+        allRelatedVideos = []
+        visibleRelatedVideos = []
         sideEffectsStartedForVideoId = nil
         relatedCollectionView.reloadData()
         // The screen is reused for the next video, and in landscape the

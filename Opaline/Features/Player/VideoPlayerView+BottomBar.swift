@@ -35,7 +35,7 @@ extension VideoPlayerView {
             self?.pauseAutoHide()
         }
         seekBar.onScrubEnd = { [weak self] progress in
-            guard let self = self,
+            guard let self,
                   let currentPlayer = self.player
             else {
                 return
@@ -55,7 +55,7 @@ extension VideoPlayerView {
             self.scheduleAutoHide()
         }
         seekBar.onScrubChanged = { [weak self] progress in
-            guard let self = self else {
+            guard let self else {
                 return
             }
             self.currentTimeLabel.text = formatTime(

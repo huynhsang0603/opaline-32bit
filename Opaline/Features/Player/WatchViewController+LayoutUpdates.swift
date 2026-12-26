@@ -40,14 +40,11 @@ extension WatchViewController {
         // The portrait panel can overlap the player at its expanded detent —
         // a no-op if it's currently attached to `sidebarContainer` instead
         // (landscape) or not attached at all (collapsed).
-       if let sheet = sheetView {
-    view.bringSubviewToFront(sheet)
-}
-view.bringSubviewToFront(playerContainer)
-view.bringSubviewToFront(sidebarContainer)
-view.bringSubviewToFront(queueBar)
-
-
+        if let sheet = sheetView {
+            view.bringSubviewToFront(sheet)
+        }
+        view.bringSubviewToFront(queueBar)
+    }
 
     /// The size-dependent half of `updateLayoutForSize`, split out only to
     /// keep that function within the body-length limit.
@@ -160,15 +157,12 @@ view.bringSubviewToFront(queueBar)
             + layout.sectionInset.right
         let spacing = layout.minimumInteritemSpacing
             * (cols - 1)
-        // Swift 5.6 has no if-expressions; deferred initialisation keeps this
-        // a `let` without nesting a ternary inside a ternary.
-        let baseWidth: CGFloat
-        if let containerSize = containerSize {
-            baseWidth = isLandscape
+        let baseWidth: CGFloat = if let containerSize {
+            isLandscape
                 ? (sidebarWidthConstraint?.constant ?? 0)
                 : containerSize.width
         } else {
-            baseWidth = relatedCollectionView.bounds.width
+            relatedCollectionView.bounds.width
         }
         // The collection view can still be at its pre-transition width — iOS
         // also resizes the app off-screen for the multitasking snapshot — and
@@ -178,9 +172,7 @@ view.bringSubviewToFront(queueBar)
         let width = actual > 0 ? min(baseWidth, actual) : baseWidth
         let available = max(width - inset - spacing, 120)
         let itemWidth = floor(available / cols)
-       let itemHeight = itemWidth * (9.0 / 16.0) + 86
-
-
+        let itemHeight = itemWidth * (9.0 / 16.0) + 92
         return CGSize(width: itemWidth, height: itemHeight)
     }
 
@@ -271,22 +263,22 @@ extension WatchViewController {
         )
         coordinator.animate(
             alongsideTransition: { [weak self] _ in
-                guard let self = self else {
+                guard let self else {
                     return
                 }
                 // On iPhone landscape *is* fullscreen: the rotation itself
                 // drives entering and leaving it.
-                self.syncFullscreenWithRotation(isLandscape: size.width > size.height)
+                syncFullscreenWithRotation(isLandscape: size.width > size.height)
                 // While in fullscreen the player view lives directly in the
                 // window; keep its frame in sync with the rotating window.
-                if self.fullscreenSnapshot != nil,
-                   let window = self.view.window {
-                    self.videoPlayerView?.frame = window.bounds
-                    self.videoPlayerView?.setNeedsLayout()
+                if fullscreenSnapshot != nil,
+                   let window = view.window {
+                    videoPlayerView?.frame = window.bounds
+                    videoPlayerView?.setNeedsLayout()
                 } else {
-                    self.updateLayoutForSize(size)
+                    updateLayoutForSize(size)
                 }
-                self.view.layoutIfNeeded()
+                view.layoutIfNeeded()
             },
             completion: { [weak self] _ in
                 self?.updateLayoutForSize()

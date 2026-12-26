@@ -74,7 +74,7 @@ final class CommentContentView: UIView {
     /// Re-renders with the current theme. Cheap enough to call on every
     /// theme switch: it re-runs one linkify pass for one comment.
     func applyTheme() {
-        guard let comment = comment, let linkDelegate = linkDelegate else {
+        guard let comment, let linkDelegate else {
             return
         }
         configure(comment, linkDelegate: linkDelegate, isReply: isReply)
@@ -87,7 +87,7 @@ final class CommentContentView: UIView {
         authorLabel.font = UIFont.systemFont(ofSize: 12)
         authorLabel.numberOfLines = 1
         LinkifiedText.configure(contentTextView)
-        likeIcon.image = LegacyAssets.image("icon_thumb_up")?
+        likeIcon.image = UIImage(named: "icon_thumb_up")?
             .withRenderingMode(.alwaysTemplate)
         likeIcon.contentMode = .scaleAspectFit
         likeLabel.font = UIFont.systemFont(ofSize: 12)

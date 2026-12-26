@@ -17,7 +17,7 @@ extension WatchViewController: VideoPlayerViewDelegate {
         action: @escaping (WatchViewController) -> Void
     ) -> PlayerMenuItem {
         PlayerMenuItem(title: title) { [weak self] in
-            guard let self = self else {
+            guard let self else {
                 return
             }
             action(self)
@@ -63,7 +63,7 @@ extension WatchViewController: VideoPlayerViewDelegate {
         let target = AudioOnlyMode.isEnabled
             ? AudioOnlyMode.videoQuality(in: source.availableQualities)
             : AudioOnlyMode.quality
-        guard let target = target else {
+        guard let target else {
             return
         }
         selectSourceQuality(target, source: source)
@@ -118,7 +118,6 @@ extension WatchViewController {
         isPlayerFullscreen ? .lightContent : ThemeManager.shared.statusBarStyle
     }
 
-    @available(iOS 11.0, *)
     override var prefersHomeIndicatorAutoHidden: Bool {
         isPlayerFullscreen
     }

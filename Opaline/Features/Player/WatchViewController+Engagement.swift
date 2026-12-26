@@ -61,17 +61,19 @@ extension WatchViewController {
     /// `configure(_:linkDelegate:)` time (see `CommentContentView`), so a
     /// `reloadData()` here is enough to repaint both the currently visible
     /// rows and any already-dequeued ones the next time they're reused.
-  private func applyThemeToComments(_ theme: ThemeManager) {
-    commentsPreviewCard.backgroundColor = theme.surface
-    commentsPreviewCard.layer.borderWidth = 0
-    commentsPreviewCard.layer.borderColor = nil
-    commentPreviewContentView.applyTheme()
-    commentsPanel.applyTheme(theme)
-    loadedQueuePanel?.applyTheme(theme)
-    commentsTableView.reloadData()
-}
-
-
+    private func applyThemeToComments(_ theme: ThemeManager) {
+        // The fill lives on `commentsPreviewCard`, not on the stack view —
+        // a stack view ignores `backgroundColor` before iOS 14.
+        commentsPreviewCard.backgroundColor = theme.surface
+        // `surface` sits close to `background` in both themes, so the card
+        // needs an outline of its own to read as a separate block.
+        commentsPreviewCard.layer.borderWidth = 1
+        commentsPreviewCard.layer.borderColor = theme.separator.cgColor
+        commentPreviewContentView.applyTheme()
+        commentsPanel.applyTheme(theme)
+        loadedQueuePanel?.applyTheme(theme)
+        commentsTableView.reloadData()
+    }
 
     @objc
     func applyTheme() {
@@ -132,6 +134,8 @@ extension WatchViewController {
     @objc
     func toggleDescription() {
         descriptionExpanded.toggle()
+        // Builds the text on the way open, drops it on the way closed.
+        applyDescriptionText()
         updateDescriptionUI()
     }
 

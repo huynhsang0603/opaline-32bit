@@ -8,15 +8,15 @@ extension WatchViewController: UICollectionViewDataSource {
         video: Video
     ) {
         cell.onChannelTap = { [weak self] in
-            guard let self = self,
+            guard let self,
                   let channelId = video.channelId
             else {
                 return
             }
-            self.videoRouter.openChannel(id: channelId, name: video.channelName)
+            videoRouter.openChannel(id: channelId, name: video.channelName)
         }
         cell.onMenuTap = { [weak self] anchor in
-            guard let self = self else {
+            guard let self else {
                 return
             }
             VideoActionMenu.present(video: video, from: self, anchor: anchor)
@@ -77,12 +77,13 @@ extension WatchViewController: UICollectionViewDataSource {
                 for: indexPath
             ) as? PlaylistSectionHeaderView
             ?? PlaylistSectionHeaderView()
-        // Swift 5.6 has no if-expressions.
-        let title: String
-        if watchPage?.servedOffline ?? false {
-            title = "player.related.downloaded".localized
+        // The downloads rail is the same list under either title, so it
+        // gets the downloaded one online as well as off.
+        let downloads = queue.isDownloads || watchPage?.servedOffline ?? false
+        let title: String = if downloads {
+            "player.related.downloaded".localized
         } else {
-            title = "player.related.title".localized
+            "player.related.title".localized
         }
         header.configure(
             title: title,
@@ -155,31 +156,21 @@ extension WatchViewController: UIScrollViewDelegate {
         _ scrollView: UIScrollView,
         willDecelerate decelerate: Bool
     ) {
-        if scrollView === self.scrollView && !decelerate {
-            isOuterScrollViewDragging = false
+        guard scrollView === self.scrollView else {
+            return
         }
         if !decelerate {
-            checkBottomAndLoadMore(scrollView)
+            isOuterScrollViewDragging = false
         }
     }
 
     func scrollViewDidEndDecelerating(
         _ scrollView: UIScrollView
     ) {
-        if scrollView === self.scrollView {
-            isOuterScrollViewDragging = false
-        }
-        checkBottomAndLoadMore(scrollView)
-    }
-
-    private func checkBottomAndLoadMore(_ scrollView: UIScrollView) {
-        guard scrollView === self.scrollView || scrollView === relatedCollectionView else {
+        guard scrollView === self.scrollView else {
             return
         }
-        let bottomEdge = scrollView.contentOffset.y + scrollView.bounds.height
-        if scrollView.contentSize.height > 0 && bottomEdge >= scrollView.contentSize.height - 500 {
-            expandRelatedIfNeeded()
-        }
+        isOuterScrollViewDragging = false
     }
 
     /// The sidebar gets its content while it still has no size, and when the
@@ -213,7 +204,7 @@ extension WatchViewController: UIScrollViewDelegate {
         else {
             return
         }
-        let threshold: CGFloat = 500
+        let threshold: CGFloat = 400
         let offset = scrollView.contentOffset.y
             + scrollView.bounds.height
         let contentHeight = scrollView.contentSize.height
@@ -231,12 +222,12 @@ extension WatchViewController: UIScrollViewDelegate {
 extension WatchViewController: PlaybackContext {
     func updateStatusLabel(_ text: String) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self else {
+            guard let self else {
                 return
             }
-            self.playerStatusLabel.text = text
-            self.playerStatusLabel.isHidden = false
-            self.playerSpinner.startAnimating()
+            playerStatusLabel.text = text
+            playerStatusLabel.isHidden = false
+            playerSpinner.startAnimating()
         }
     }
 

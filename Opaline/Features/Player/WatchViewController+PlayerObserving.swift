@@ -92,9 +92,6 @@ extension WatchViewController {
                     ?? "?"
             }
             .joined(separator: ",")
-        #if LEGACY_IOS9
-        LegacyPlaybackTimeline.mark("player item ready (decodable)")
-        #endif
         AppLog.player(
             "player item ready:"
                 + " duration=\(duration)s"
@@ -115,11 +112,15 @@ extension WatchViewController {
         let dur = CMTimeGetSeconds(
             player.currentItem?.duration ?? .zero
         )
-        guard let pos = WatchProgressStore.shared.resumeSeconds(
+        guard let saved = WatchProgressStore.shared.resumeSeconds(
             forVideoId: initialVideo.id, duration: dur
         ) else {
             return
         }
+        // A segment submitted since the last watch can cover the saved
+        // position: land after it rather than in it.
+        let pos = sponsorBlock.resumeTarget(for: saved)
+        sponsorBlock.rearm()
         // The source may already have built the stream at this position
         // (SABR opens at the playhead) — seeking to where playback already
         // stands is a no-op, so this stays unconditional.
@@ -133,6 +134,7 @@ extension WatchViewController {
         )
         AppLog.player(
             "resumed at \(Int(pos))s of \(Int(dur))s"
+                + (pos == saved ? "" : " (saved \(Int(saved))s is in a skipped segment)")
         )
     }
 
@@ -148,21 +150,15 @@ extension WatchViewController {
                 + " code=\(code)"
         )
         logUnderlyingError(nsError)
-        // Any failed item means playback is dead. The old gate matched only
-        // CoreMediaErrorDomain and -12660, so an AVFoundationErrorDomain
-        // failure — -11828 "cannot open", -11850 "not supported for asset",
-        // which is exactly what an unplayable container produces — was logged
-        // and then dropped, leaving the player hung with no fallthrough to the
-        // next source in the chain. recoverPlayback() already bails while a
-        // recovery is in flight and PlaybackFacade.recover() bounds the
-        // retries, so reacting to every failure cannot loop.
-        hasSeenPlaybackError = true
-        if !isRecoveringPlayback {
-            AppLog.player(
-                "player failure — scheduling recovery"
-                    + " (domain=\(domain) code=\(code))"
-            )
-            recoverPlayback()
+        if code == -12_660
+            || domain == "CoreMediaErrorDomain" {
+            hasSeenPlaybackError = true
+            if !isRecoveringPlayback {
+                AppLog.player(
+                    "player failure — scheduling recovery"
+                )
+                recoverPlayback()
+            }
         }
     }
 

@@ -1,22 +1,18 @@
 import AVKit
 import UIKit
 
-
 private func makePortraitRelatedLayout() -> UICollectionViewFlowLayout {
     let layout = UICollectionViewFlowLayout()
-    layout.minimumLineSpacing = 8
-    layout.minimumInteritemSpacing = 6
+    layout.minimumLineSpacing = 12
+    layout.minimumInteritemSpacing = 8
     layout.sectionInset = UIEdgeInsets(
         top: 0,
-        left: 8,
-        bottom: 12,
-        right: 8
+        left: 12,
+        bottom: 16,
+        right: 12
     )
     return layout
 }
-
-
-
 
 private func makeLandscapeRelatedLayout() -> UICollectionViewFlowLayout {
     let layout = UICollectionViewFlowLayout()
@@ -49,9 +45,6 @@ final class WatchViewController: UIViewController {
     var isSubscribed: Bool = false
     var allRelatedVideos: [Video] = []
     var visibleRelatedVideos: [Video] = []
-    var relatedContinuation: String?
-var isLoadingMoreRelated = false
-
     /// Top-level comments plus their loaded replies; `commentRows` is the
     /// flattened view of it that the table actually reads (rebuilt in
     /// `renderComments`, never recomputed per row).
@@ -252,15 +245,11 @@ var isLoadingMoreRelated = false
 
     // MARK: - View Lifecycle
 
-       override func viewDidLoad() {
+    override func viewDidLoad() {
         super.viewDidLoad()
-        edgesForExtendedLayout = []
-
         // The first video never passes through `loadVideoInternal`.
         applyResumePolicy(for: initialVideo)
-        setupLayout()
-        view.bringSubviewToFront(playerContainer)
-        view.bringSubviewToFront(queueBar)
+        PerfTrace.measure("watch.setupLayout") { setupLayout() }
         applyTheme()
         setupNavigationBar()
         loadInitialState()
@@ -274,16 +263,9 @@ var isLoadingMoreRelated = false
         addNotificationObservers()
     }
 
-
     override func viewDidLayoutSubviews() {
-        #if LEGACY_IOS9
-        // iOS 9 never delivers viewSafeAreaInsetsDidChange, so the layout it
-        // drives is applied here instead — this fires on the same occasions
-        // (bar visibility, rotation, first layout).
-        legacyApplySafeAreaLayout()
-        #endif
         super.viewDidLayoutSubviews()
-        updateLayoutForSize()
+        PerfTrace.measure("watch.layoutPass") { updateLayoutForSize() }
         adjustForFloatingNavBar()
     }
 

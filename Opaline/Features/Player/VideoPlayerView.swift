@@ -22,6 +22,7 @@ final class VideoPlayerView: UIView {
     var isFullscreen: Bool = false {
         didSet {
             updateFullscreenIcon()
+            minimizeButton.isHidden = isFullscreen
             if !isFullscreen {
                 setZoom(1, animated: false)
                 zoomIsAuto = false
@@ -84,6 +85,7 @@ final class VideoPlayerView: UIView {
     let spinner = UIActivityIndicatorView(
         style: .whiteLarge
     )
+    let minimizeButton = MinimizeButton()
     let settingsButton = UIButton(type: .system)
     let pipButton = UIButton(type: .system)
     let ccButton = UIButton(type: .system)
@@ -149,12 +151,12 @@ final class VideoPlayerView: UIView {
 
     // MARK: - Subtitles
 
+    /// Subtitle size for the current video only; nil follows Settings.
+    var subtitleSizeOverride: SubtitleSize?
     let subtitleLabel: UILabel = {
         let label = UILabel()
         label.textColor = .white
-        label.font = UIFont.systemFont(
-            ofSize: 16, weight: .semibold
-        )
+        label.font = SubtitleSize.current.font
         label.numberOfLines = 0
         label.textAlignment = .center
         label.backgroundColor = UIColor.black
@@ -259,30 +261,18 @@ final class VideoPlayerView: UIView {
     var rateObservation: NSKeyValueObservation?
     var statusObservation: NSKeyValueObservation?
     var timeControlObservation: NSKeyValueObservation?
-    #if LEGACY_IOS9
-    /// Buffer-state observation standing in for the iOS 10 timeControlStatus,
-    /// which the compat layer derives and so cannot be observed directly.
-    var legacyKeepUpObservation: NSKeyValueObservation?
-    #endif
 
     /// A mid-playback rebuffer can leave the player clock behind the
     /// rendered media on older devices, so subtitles keyed to `currentTime`
     /// lag until a seek realigns the timebase (#14).
     let clockResync = ClockResyncState()
 
-    #if !LEGACY_IOS9
-    // Cannot be annotated like the other iOS 11 overrides: the compat layer
-    // supplies safeAreaInsets as a UIView extension, and Swift does not allow
-    // overriding a member declared in an extension. Guarding it out is exact
-    // here anyway -- on iOS 9 a view that is not a controller's root view has
-    // no safe-area insets, so the shim already returns .zero for this view.
     override var safeAreaInsets: UIEdgeInsets {
         if isFullscreen && !transform.isIdentity {
             return .zero
         }
         return super.safeAreaInsets
     }
-    #endif
 
     // MARK: - Init
 

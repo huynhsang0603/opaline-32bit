@@ -214,8 +214,8 @@ extension WatchViewController {
     /// hidden — only visible rows are ever instantiated).
     func renderComments() {
         commentRows = buildCommentRows()
-        updateCommentsPreview()
-        commentsTableView.reloadData()
+        PerfTrace.measure("watch.commentsPreview") { updateCommentsPreview() }
+        PerfTrace.measure("watch.commentsReload") { commentsTableView.reloadData() }
         view.setNeedsLayout()
     }
 
@@ -232,43 +232,21 @@ extension WatchViewController {
         return rows
     }
 
-          func expandRelatedIfNeeded() {
-        if visibleRelatedVideos.count < allRelatedVideos.count {
-            let nextCount = min(visibleRelatedVideos.count + 20, allRelatedVideos.count)
-            visibleRelatedVideos = Array(allRelatedVideos.prefix(nextCount))
-            relatedCollectionView.reloadData()
-            let isLandscape = view.bounds.width > view.bounds.height
-            updateRelatedLayout(isLandscape: isLandscape, containerSize: view.bounds.size)
+    func expandRelatedIfNeeded() {
+        guard visibleRelatedVideos.count
+                < allRelatedVideos.count else {
             return
         }
-
-        guard !isLoadingMoreRelated, let token = relatedContinuation, !token.isEmpty else { return }
-        isLoadingMoreRelated = true
-        let activeVideoId = watchPage?.video.id ?? initialVideo.id
-
-        client.fetchQueuePage(continuation: token) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self = self,
-                      (self.watchPage?.video.id ?? self.initialVideo.id) == activeVideoId else { return }
-                self.isLoadingMoreRelated = false
-                guard case let .success(nextPage) = result else { return }
-
-                self.relatedContinuation = nextPage.continuation
-                let existingIds = Set(self.allRelatedVideos.map(\.id) + [activeVideoId])
-                let appended = nextPage.videos.filter { !existingIds.contains($0.id) }
-                guard !appended.isEmpty else { return }
-
-                self.allRelatedVideos.append(contentsOf: appended)
-                self.visibleRelatedVideos = self.allRelatedVideos
-                self.relatedCollectionView.reloadData()
-                let isLandscape = self.view.bounds.width > self.view.bounds.height
-                self.updateRelatedLayout(isLandscape: isLandscape, containerSize: self.view.bounds.size)
-            }
-        }
+        let nextCount = min(
+            visibleRelatedVideos.count + WatchPaging.relatedBatch,
+            allRelatedVideos.count
+        )
+        visibleRelatedVideos = Array(
+            allRelatedVideos.prefix(nextCount)
+        )
+        relatedCollectionView.reloadData()
+        view.setNeedsLayout()
     }
-
-
-
 
     /// Shows exactly one row: a skeleton while the first page is in flight,
     /// an empty message once it's known there is nothing, or one real

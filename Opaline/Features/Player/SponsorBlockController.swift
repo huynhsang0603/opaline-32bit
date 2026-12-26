@@ -3,15 +3,6 @@ import AVFoundation
 final class SponsorBlockController {
     var segments: [SponsorBlockSegment] = []
     private var activeSegmentUUID: String?
-    /// True while a skip's seek is still resolving.
-    ///
-    /// A zero-tolerance seek must decode from the preceding keyframe, and on a
-    /// composition-backed item over a long GOP that takes longer than one tick
-    /// of the periodic time observer. Without this guard the playhead reads
-    /// back inside the segment before the seek lands, the skip re-fires, and
-    /// the new seek cancels the one that would have escaped -- a livelock that
-    /// looks exactly like playback hanging.
-    private var isSeeking = false
     private weak var playerView: VideoPlayerView?
 
     func attach(to playerView: VideoPlayerView) {
@@ -21,16 +12,40 @@ final class SponsorBlockController {
     func reset() {
         segments = []
         activeSegmentUUID = nil
-        isSeeking = false
+    }
+
+    /// Where a resume to `time` should land: past any auto-skipped segment
+    /// it falls in (segments can be back to back, so keep walking).
+    func resumeTarget(for time: Double) -> Double {
+        guard SponsorBlockService.enabled else {
+            return time
+        }
+        var target = time
+        while let seg = segments.first(where: { seg in
+            seg.actionType == "skip"
+                && SponsorBlockService.skipBehavior(for: seg.category) == .autoSkip
+                && target >= seg.startTime && target < seg.endTime
+        }) {
+            target = seg.endTime
+        }
+        return target
+    }
+
+    /// Forgets the segment already handled, so the next time update deals
+    /// with wherever a seek that this controller did not make has landed.
+    /// The resume seek can undo an auto-skip that ran while the item was
+    /// still loading; without this the segment counts as handled and plays.
+    func rearm() {
+        guard activeSegmentUUID != nil else {
+            return
+        }
+        activeSegmentUUID = nil
+        playerView?.hideSkipButton()
     }
 
     func checkTime(_ time: Double) {
         guard SponsorBlockService.enabled, !segments.isEmpty
         else { return }
-        // While a skip is seeking, the reported time is not where playback is
-        // going to be. Acting on it clears the active segment and then skips
-        // again, which is the livelock described above.
-        guard !isSeeking else { return }
 
         let active = findActiveSegment(at: time)
 
@@ -68,20 +83,11 @@ final class SponsorBlockController {
             let target = CMTime(
                 seconds: seg.endTime, preferredTimescale: 600
             )
-            isSeeking = true
-            let startedAt = Date()
             player.seek(
                 to: target,
                 toleranceBefore: .zero,
                 toleranceAfter: .zero
-            ) { [weak self] finished in
-                self?.isSeeking = false
-                let ms = Int(Date().timeIntervalSince(startedAt) * 1_000)
-                AppLog.sponsorBlock(
-                    "skip seek \(finished ? "completed" : "interrupted")"
-                        + " to \(seg.endTime) in \(ms)ms"
-                )
-            }
+            )
             AppLog.sponsorBlock(
                 "auto-skipped \(seg.category.displayName) "
                     + "[\(seg.startTime)–\(seg.endTime)]"
@@ -101,18 +107,7 @@ final class SponsorBlockController {
               let player = playerView?.player
         else { return }
         let target = CMTime(seconds: seg.endTime, preferredTimescale: 600)
-        isSeeking = true
-        let startedAt = Date()
-        player.seek(
-            to: target, toleranceBefore: .zero, toleranceAfter: .zero
-        ) { [weak self] finished in
-            self?.isSeeking = false
-            let ms = Int(Date().timeIntervalSince(startedAt) * 1_000)
-            AppLog.sponsorBlock(
-                "manual skip seek \(finished ? "completed" : "interrupted")"
-                    + " to \(seg.endTime) in \(ms)ms"
-            )
-        }
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         activeSegmentUUID = nil
         playerView?.hideSkipButton()
         AppLog.sponsorBlock(

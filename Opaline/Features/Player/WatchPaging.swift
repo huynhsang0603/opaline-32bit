@@ -14,7 +14,7 @@ struct SlotLayout {
 /// themselves — the server decides the batch and the table pulls the next
 /// one as the tail comes into view.
 enum WatchPaging {
-    static let relatedBatch = 16
+    static let relatedBatch = 5
 }
 
 /// Memoizes the last `applyDescriptionText()` output so repeat calls with

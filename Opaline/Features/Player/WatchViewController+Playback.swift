@@ -15,10 +15,6 @@ extension WatchViewController {
             let seconds = CMTimeGetSeconds(duration)
             return seconds.isFinite ? seconds : 0
         }
-        playbackFacade.localWatchRecorder.timeProvider =
-            playbackFacade.watchtimeTracker.timeProvider
-        playbackFacade.localWatchRecorder.durationProvider =
-            playbackFacade.watchtimeTracker.durationProvider
         playbackFacade.start(
             videoId: initialVideo.id,
             apiClient: client,
@@ -45,15 +41,15 @@ extension WatchViewController {
         playerStatusLabel.isHidden = true
         PlaybackBufferPolicy.configure(item: item)
         startObservingPlayerItem(item)
-        let player = AVPlayer(playerItem: item)
+        let player = PerfTrace.measure("watch.playerCreate") { AVPlayer(playerItem: item) }
         PlaybackBufferPolicy.configure(
             player: player,
             waitsToMinimizeStalling: minimizeStalling
         )
-        let pv = getOrCreatePlayerView()
+        let pv = PerfTrace.measure("watch.playerView") { getOrCreatePlayerView() }
         configureSponsorBlock(on: pv)
         playerContainer.bringSubviewToFront(pv)
-        pv.attach(player: player)
+        PerfTrace.measure("watch.playerAttach") { pv.attach(player: player) }
         // Start as soon as the first frames are decodable instead of
         // waiting for the stall-minimizing buffer to fill.
         player.playImmediately(atRate: pv.playbackSpeed)
@@ -179,10 +175,10 @@ extension WatchViewController {
                 artworkURL: URL(string: initialVideo.thumbnailURL)
             ),
             onNext: { [weak self] in
-                self?.remoteNextTrack()
+                self?.playNextFromRemote()
             },
             onPrevious: { [weak self] in
-                self?.remotePreviousTrack()
+                self?.previousFromRemote()
             },
             onPause: { [weak self] in
                 self?.videoPlayerView?.multitaskPause.lastUserPause =
