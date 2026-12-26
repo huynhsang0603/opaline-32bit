@@ -4,16 +4,18 @@ import UIKit
 
 private func makePortraitRelatedLayout() -> UICollectionViewFlowLayout {
     let layout = UICollectionViewFlowLayout()
-    layout.minimumLineSpacing = 18
-    layout.minimumInteritemSpacing = 14
+    layout.minimumLineSpacing = 8
+    layout.minimumInteritemSpacing = 6
     layout.sectionInset = UIEdgeInsets(
-        top: 8,
-        left: 16,
-        bottom: 24,
-        right: 16
+        top: 0,
+        left: 8,
+        bottom: 12,
+        right: 8
     )
     return layout
 }
+
+
 
 
 private func makeLandscapeRelatedLayout() -> UICollectionViewFlowLayout {
