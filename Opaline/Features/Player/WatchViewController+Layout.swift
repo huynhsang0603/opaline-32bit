@@ -136,6 +136,12 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
+        if #available(iOS 11.0, *) {
+    scrollView.contentInsetAdjustmentBehavior = .never
+} else {
+    automaticallyAdjustsScrollViewInsets = false
+}
+
         [scrollView, playerContainer, sidebarContainer, queueBar]
             .forEach { view.addSubview($0) }
         scrollView.addSubview(contentView)
@@ -143,7 +149,7 @@ extension WatchViewController {
         let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
+        //playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Use safe area for leading so content respects rounded corners in iPhone landscape.
         // In portrait there is no horizontal safe area inset so this is equivalent to
         // view.leadingAnchor on both iPhone and iPad.
@@ -159,7 +165,7 @@ extension WatchViewController {
         // 16:9 player plus the scroll view below it cannot fit.
         playerAspectConstraint?.priority = UILayoutPriority(999)
         scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
-        sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
+        //sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
         // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
         sidebarTrailingConstraint = sc.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
         sidebarBottomConstraint = sc.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -169,6 +175,16 @@ extension WatchViewController {
         // fits, and UIKit would otherwise break arbitrary cell constraints.
         sidebarWidthConstraint?.priority = UILayoutPriority(999)
         activateScrollConstraints()
+        
+// Thay bằng:
+if #available(iOS 11.0, *) {
+    playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
+    sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
+} else {
+    playerTopConstraint = pc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
+    sidebarTopConstraint = sc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
+}
+
     }
 
     func activateScrollConstraints() {
@@ -483,28 +499,31 @@ extension WatchViewController {
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
     func adjustForFloatingNavBar() {
-        // Never measure mid-transition: entering and leaving fullscreen moves
-        // the nav bar and this view in separate layout passes, and a reading
-        // taken between them is a phantom offset the size of the status bar —
-        // it drops the sidebar and everything under the player until the next
-        // pass takes it back.
-        guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
-            return
-        }
-        guard let navBar = navigationController?.navigationBar,
-              !navBar.isHidden
-        else {
-            applyTopOffset(0)
-            return
-        }
-        let navBarBottom = navBar.convert(
-            CGPoint(x: 0, y: navBar.bounds.height),
-            to: view
-        ).y
-        let safeTop = view.safeAreaInsets.top
-            - additionalSafeAreaInsets.top
-        applyTopOffset(max(0, navBarBottom - safeTop))
+    guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
+        return
     }
+    
+    // Trên iOS 9/10 đã neo cứng vào topLayoutGuide.bottomAnchor nên luôn giữ offset = 0
+    guard #available(iOS 11.0, *) else {
+        applyTopOffset(0)
+        return
+    }
+    
+    guard let navBar = navigationController?.navigationBar,
+          !navBar.isHidden
+    else {
+        applyTopOffset(0)
+        return
+    }
+    let navBarBottom = navBar.convert(
+        CGPoint(x: 0, y: navBar.bounds.height),
+        to: view
+    ).y
+    let safeTop = view.safeAreaInsets.top
+        - additionalSafeAreaInsets.top
+    applyTopOffset(max(0, navBarBottom - safeTop))
+}
+
 
     /// The landscape sidebar hangs off the same safe-area top as the player, so
     /// both take the push or the first related card slides under the nav bar.
