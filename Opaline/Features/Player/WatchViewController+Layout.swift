@@ -136,7 +136,7 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
-        if #available(iOS 11.0, *) {
+       if #available(iOS 11.0, *) {
     scrollView.contentInsetAdjustmentBehavior = .never
 } else {
     automaticallyAdjustsScrollViewInsets = false
@@ -184,7 +184,6 @@ if #available(iOS 11.0, *) {
     playerTopConstraint = pc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
     sidebarTopConstraint = sc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
 }
-
     }
 
     func activateScrollConstraints() {
@@ -498,12 +497,12 @@ if #available(iOS 11.0, *) {
     /// bar still occupies ~50pt.  We measure the gap between the nav-bar
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
+  
     func adjustForFloatingNavBar() {
     guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
         return
     }
     
-    // Trên iOS 9/10 đã neo cứng vào topLayoutGuide.bottomAnchor nên luôn giữ offset = 0
     guard #available(iOS 11.0, *) else {
         applyTopOffset(0)
         return
