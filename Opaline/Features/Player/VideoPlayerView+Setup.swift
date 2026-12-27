@@ -8,6 +8,7 @@ import UIKit
 extension VideoPlayerView {
     func performSetup() {
         backgroundColor = .black
+         clipsToBounds = true
         playerLayer.videoGravity = .resizeAspect
         layer.addSublayer(playerLayer)
         setupAudioPlaceholder()
@@ -554,6 +555,10 @@ extension VideoPlayerView: UIGestureRecognizerDelegate {
 extension VideoPlayerView {
     override func layoutSubviews() {
         super.layoutSubviews()
+        
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        
         // bounds+position instead of frame: frame is undefined while the
         // layer carries the pinch-zoom scale transform.
         playerLayer.bounds = bounds
@@ -573,5 +578,8 @@ extension VideoPlayerView {
             width: bounds.width,
             height: 110
         )
+        
+        CATransaction.commit()
     }
+}
 }
