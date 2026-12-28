@@ -510,31 +510,20 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
   
-   func adjustForFloatingNavBar() {
-    guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
-        return
-    }
-    guard let navBar = navigationController?.navigationBar,
-          !navBar.isHidden else {
-        applyTopOffset(0)
-        return
-    }
-
-    let navBarBottom = navBar.convert(
-        CGPoint(x: 0, y: navBar.bounds.height),
-        to: view
-    ).y
-
+private func applyTopOffset(_ offset: CGFloat) {
     if #available(iOS 11.0, *) {
-        let safeTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
-        applyTopOffset(max(0, navBarBottom - safeTop))
-    } else {
-        // Trên iOS 9/10: so sánh đáy của navBar với vị trí của topLayoutGuide
-        let guideBottom = topLayoutGuide.length
-        let offset = max(0, navBarBottom - guideBottom)
-        applyTopOffset(offset)
+        if abs(additionalSafeAreaInsets.top) > 0.5 {
+            additionalSafeAreaInsets.top = 0
+        }
+    }
+    if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
+        playerTopConstraint?.constant = offset
+    }
+    if abs((sidebarTopConstraint?.constant ?? 0) - offset) > 0.5 {
+        sidebarTopConstraint?.constant = offset
     }
 }
+
 
 
 
