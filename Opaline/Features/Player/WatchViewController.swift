@@ -245,35 +245,36 @@ final class WatchViewController: UIViewController {
 
     // MARK: - View Lifecycle
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        // The first video never passes through `loadVideoInternal`.
-        applyResumePolicy(for: initialVideo)
-        setupLayout()
-        applyTheme()
-        setupNavigationBar()
-        loadInitialState()
-        let id = initialVideo.id
-        if let cached = cache.cachedWatchPage(
-            videoId: id
-        ) {
-            applyWatchPage(cached)
-        }
-        loadWatchPage()
-        addNotificationObservers()
+   override func viewDidLoad() {
+    super.viewDidLoad()
+    if #available(iOS 11.0, *) {
+        // iOS 11+ dùng safeAreaLayoutGuide
+    } else {
+        edgesForExtendedLayout = []
+        automaticallyAdjustsScrollViewInsets = false
     }
+    // The first video never passes through `loadVideoInternal`.
+    applyResumePolicy(for: initialVideo)
+    setupLayout()
+    applyTheme()
+    setupNavigationBar()
+    loadInitialState()
+    let id = initialVideo.id
+    if let cached = cache.cachedWatchPage(
+        videoId: id
+    ) {
+        applyWatchPage(cached)
+    }
+    loadWatchPage()
+    addNotificationObservers()
+}
 
-    override func viewDidLayoutSubviews() {
-        #if LEGACY_IOS9
-        // iOS 9 never delivers viewSafeAreaInsetsDidChange, so the layout it
-        // drives is applied here instead — this fires on the same occasions
-        // (bar visibility, rotation, first layout).
-        legacyApplySafeAreaLayout()
-        #endif
-        super.viewDidLayoutSubviews()
-        updateLayoutForSize()
-        adjustForFloatingNavBar()
-    }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    updateLayoutForSize()
+    adjustForFloatingNavBar()
+}
 
     override func viewWillDisappear(
         _ animated: Bool

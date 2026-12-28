@@ -140,6 +140,7 @@ extension WatchViewController {
             scrollView.contentInsetAdjustmentBehavior = .never
         } else {
             automaticallyAdjustsScrollViewInsets = false
+             edgesForExtendedLayout = []
         }
 
         [scrollView, playerContainer, sidebarContainer, queueBar]
@@ -179,26 +180,45 @@ extension WatchViewController {
         activateScrollConstraints()
     }
 
+func activateScrollConstraints() {
+    let cv = contentView, sv = scrollView
+    let anchors = resolveLegacyAnchors()
 
-       func activateScrollConstraints() {
-        let cv = contentView, sv = scrollView
-        let cl = sv.contentLayoutGuide, fl = sv.frameLayoutGuide
-        let anchors = resolveLegacyAnchors()
-        NSLayoutConstraint.activate(
-            [
-                playerTopConstraint, playerLeadingConstraint,
-                playerTrailingConstraint, playerAspectConstraint,
-                scrollTopToPlayerConstraint, scrollTrailingConstraint,
-                sv.leadingAnchor.constraint(equalTo: anchors.leading),
-                sv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                cv.topAnchor.constraint(equalTo: cl.topAnchor),
-                cv.leadingAnchor.constraint(equalTo: cl.leadingAnchor),
-                cv.trailingAnchor.constraint(equalTo: cl.trailingAnchor),
-                cv.bottomAnchor.constraint(equalTo: cl.bottomAnchor),
-                cv.widthAnchor.constraint(equalTo: fl.widthAnchor)
-            ].compactMap { $0 }
-        )
+    // 1. Kích hoạt các constraint chung cho playerContainer và scrollView (iOS 9/10/11+)
+    NSLayoutConstraint.activate(
+        [
+            playerTopConstraint,
+            playerLeadingConstraint,
+            playerTrailingConstraint,
+            playerAspectConstraint,
+            scrollTopToPlayerConstraint,
+            scrollTrailingConstraint,
+            sv.leadingAnchor.constraint(equalTo: anchors.leading),
+            sv.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ].compactMap { $0 }
+    )
+
+    // 2. Kích hoạt constraint cho contentView bên trong scrollView theo phiên bản iOS
+    if #available(iOS 11.0, *) {
+        let cl = sv.contentLayoutGuide
+        let fl = sv.frameLayoutGuide
+        NSLayoutConstraint.activate([
+            cv.topAnchor.constraint(equalTo: cl.topAnchor),
+            cv.leadingAnchor.constraint(equalTo: cl.leadingAnchor),
+            cv.trailingAnchor.constraint(equalTo: cl.trailingAnchor),
+            cv.bottomAnchor.constraint(equalTo: cl.bottomAnchor),
+            cv.widthAnchor.constraint(equalTo: fl.widthAnchor)
+        ])
+    } else {
+        NSLayoutConstraint.activate([
+            cv.topAnchor.constraint(equalTo: sv.topAnchor),
+            cv.leadingAnchor.constraint(equalTo: sv.leadingAnchor),
+            cv.trailingAnchor.constraint(equalTo: sv.trailingAnchor),
+            cv.bottomAnchor.constraint(equalTo: sv.bottomAnchor),
+            cv.widthAnchor.constraint(equalTo: sv.widthAnchor)
+        ])
     }
+}
 
 
 private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLayoutXAxisAnchor, trailing: NSLayoutXAxisAnchor) {
@@ -391,7 +411,9 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         tv.delegate = self
         tv.rowHeight = UITableView.automaticDimension
         tv.estimatedRowHeight = 80
+      if #available(iOS 11.0, *) {
         tv.contentInsetAdjustmentBehavior = .never
+    }
         // YouTube separates comments with air, not rules.
         tv.separatorStyle = .none
     }
@@ -477,29 +499,30 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         ])
     }
 
-    func setupRelatedCollection() {
+          func setupRelatedCollection() {
         let rv = relatedCollectionView
         rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
         rv.register(
             PlaylistSectionHeaderView.self,
-            forSupplementaryViewOfKind: UICollectionView
-                .elementKindSectionHeader,
-            withReuseIdentifier:
-            PlaylistSectionHeaderView.reuseIdentifier
+            forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
+            withReuseIdentifier: PlaylistSectionHeaderView.reuseIdentifier
         )
         rv.dataSource = self
         rv.delegate = self
         rv.prefetchDataSource = self
         rv.translatesAutoresizingMaskIntoConstraints = false
         rv.isScrollEnabled = false
-        // Disable automatic inset adjustment: in portrait the outer scroll view manages
-        // all scrolling; in landscape the sidebar is already positioned below the nav bar
-        // via safeAreaLayoutGuide, so automatic adjustment would add a redundant top inset
-        // that pushes the first related video down or off-screen.
-        rv.contentInsetAdjustmentBehavior = .never
+
+        if #available(iOS 11.0, *) {
+            rv.contentInsetAdjustmentBehavior = .never
+        }
+        rv.contentInset = .zero
+        rv.scrollIndicatorInsets = .zero
+
         contentView.addSubview(rv)
         relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
     }
+
 
     /// The nav bar does not always contribute its height to
     /// `view.safeAreaInsets` — true for the iOS 26 Liquid Glass bar, and
@@ -508,36 +531,27 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
   
-    func adjustForFloatingNavBar() {
-    guard fullscreenSnapshot == nil, !isLeavingFullscreen else {
-        return
-    }
-    
-    guard #available(iOS 11.0, *) else {
-        applyTopOffset(0)
-        return
-    }
-    
-    guard let navBar = navigationController?.navigationBar,
-          !navBar.isHidden
-    else {
-        applyTopOffset(0)
-        return
-    }
-    let navBarBottom = navBar.convert(
-        CGPoint(x: 0, y: navBar.bounds.height),
-        to: view
-    ).y
-    let safeTop = view.safeAreaInsets.top
-        - additionalSafeAreaInsets.top
-    applyTopOffset(max(0, navBarBottom - safeTop))
-}
 
 
-    /// The landscape sidebar hangs off the same safe-area top as the player, so
-    /// both take the push or the first related card slides under the nav bar.
+
+
+
+        func adjustForFloatingNavBar() {
+        guard fullscreenSnapshot == nil, !isLeavingFullscreen else { return }
+        guard let bar = navigationController?.navigationBar, !bar.isHidden else {
+            applyTopOffset(0)
+            return
+        }
+        let barBottom = bar.convert(CGPoint(x: 0, y: bar.bounds.height), to: view).y
+        if #available(iOS 11.0, *) {
+            applyTopOffset(max(0, barBottom - (view.safeAreaInsets.top - additionalSafeAreaInsets.top)))
+        } else {
+            applyTopOffset(max(0, barBottom - topLayoutGuide.length))
+        }
+    }
+
     private func applyTopOffset(_ offset: CGFloat) {
-        if abs(additionalSafeAreaInsets.top) > 0.5 {
+        if #available(iOS 11.0, *), abs(additionalSafeAreaInsets.top) > 0.5 {
             additionalSafeAreaInsets.top = 0
         }
         if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
