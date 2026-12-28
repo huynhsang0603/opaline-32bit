@@ -208,6 +208,15 @@ if #available(iOS 11.0, *) {
         )
     }
 
+private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLayoutXAxisAnchor, trailing: NSLayoutXAxisAnchor) {
+    if #available(iOS 11.0, *) {
+        let guide = view.safeAreaLayoutGuide
+        return (guide.topAnchor, guide.leadingAnchor, guide.trailingAnchor)
+    }
+    return (topLayoutGuide.bottomAnchor, view.leadingAnchor, view.trailingAnchor)
+}
+
+    
     func setupPlayerOverlays() {
         let ps = playerSpinner, sl = playerStatusLabel, pc = playerContainer
         [ps, sl].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
