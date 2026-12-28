@@ -146,7 +146,7 @@ extension WatchViewController {
             .forEach { view.addSubview($0) }
         scrollView.addSubview(contentView)
         let pc = playerContainer, sv = scrollView
-        let sc = sidebarContainer, safe = view.safeAreaLayoutGuide
+        let sc = sidebarContainer, let anchors = resolveLegacyAnchors()
         scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
         //playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
@@ -187,17 +187,16 @@ if #available(iOS 11.0, *) {
         activateScrollConstraints()
     }
 
-    func activateScrollConstraints() {
+       func activateScrollConstraints() {
         let cv = contentView, sv = scrollView
         let cl = sv.contentLayoutGuide, fl = sv.frameLayoutGuide
+        let anchors = resolveLegacyAnchors()
         NSLayoutConstraint.activate(
             [
                 playerTopConstraint, playerLeadingConstraint,
                 playerTrailingConstraint, playerAspectConstraint,
                 scrollTopToPlayerConstraint, scrollTrailingConstraint,
-                // Use safe area for leading to match playerLeadingConstraint so the
-                // scroll content aligns with the player edge on iPhone landscape.
-                sv.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                sv.leadingAnchor.constraint(equalTo: anchors.leading),
                 sv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
                 cv.topAnchor.constraint(equalTo: cl.topAnchor),
                 cv.leadingAnchor.constraint(equalTo: cl.leadingAnchor),
@@ -207,6 +206,7 @@ if #available(iOS 11.0, *) {
             ].compactMap { $0 }
         )
     }
+
 
 private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLayoutXAxisAnchor, trailing: NSLayoutXAxisAnchor) {
     if #available(iOS 11.0, *) {
@@ -409,18 +409,24 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
     /// sidebar, so a full-width strip lay over the comments — on an iPad wide
     /// enough for both, it was lost there. It spans the sidebar instead, over
     /// the list it belongs to. Hidden until a queue exists.
-    private func setupQueueBar() {
+       private func setupQueueBar() {
         queueBar.isHidden = true
         queueBar.onTap = { [weak self] in
             self?.showQueue()
         }
-        let safe = view.safeAreaLayoutGuide
+        let anchors = resolveLegacyAnchors()
+        let bottomAnchor: NSLayoutYAxisAnchor
+        if #available(iOS 11.0, *) {
+            bottomAnchor = view.safeAreaLayoutGuide.bottomAnchor
+        } else {
+            bottomAnchor = bottomLayoutGuide.topAnchor
+        }
         queueBarSlot.portrait = [
             queueBar.leadingAnchor.constraint(
-                equalTo: safe.leadingAnchor, constant: 16
+                equalTo: anchors.leading, constant: 16
             ),
             queueBar.trailingAnchor.constraint(
-                equalTo: safe.trailingAnchor, constant: -16
+                equalTo: anchors.trailing, constant: -16
             )
         ]
         queueBarSlot.landscape = [
@@ -433,13 +439,14 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         ]
         NSLayoutConstraint.activate(queueBarSlot.portrait + [
             queueBar.bottomAnchor.constraint(
-                equalTo: safe.bottomAnchor, constant: -8
+                equalTo: bottomAnchor, constant: -8
             ),
             queueBar.heightAnchor.constraint(
                 equalToConstant: QueueBarView.height
             )
         ])
     }
+
 
     private func setupCommentsPanel() {
         makeSheetDraggable(commentsPanel)
