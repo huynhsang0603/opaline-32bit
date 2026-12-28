@@ -180,26 +180,45 @@ extension WatchViewController {
         activateScrollConstraints()
     }
 
+func activateScrollConstraints() {
+    let cv = contentView, sv = scrollView
+    let anchors = resolveLegacyAnchors()
 
-       func activateScrollConstraints() {
-        let cv = contentView, sv = scrollView
-        let cl = sv.contentLayoutGuide, fl = sv.frameLayoutGuide
-        let anchors = resolveLegacyAnchors()
-        NSLayoutConstraint.activate(
-            [
-                playerTopConstraint, playerLeadingConstraint,
-                playerTrailingConstraint, playerAspectConstraint,
-                scrollTopToPlayerConstraint, scrollTrailingConstraint,
-                sv.leadingAnchor.constraint(equalTo: anchors.leading),
-                sv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                cv.topAnchor.constraint(equalTo: cl.topAnchor),
-                cv.leadingAnchor.constraint(equalTo: cl.leadingAnchor),
-                cv.trailingAnchor.constraint(equalTo: cl.trailingAnchor),
-                cv.bottomAnchor.constraint(equalTo: cl.bottomAnchor),
-                cv.widthAnchor.constraint(equalTo: fl.widthAnchor)
-            ].compactMap { $0 }
-        )
+    // 1. Kích hoạt các constraint chung cho playerContainer và scrollView (iOS 9/10/11+)
+    NSLayoutConstraint.activate(
+        [
+            playerTopConstraint,
+            playerLeadingConstraint,
+            playerTrailingConstraint,
+            playerAspectConstraint,
+            scrollTopToPlayerConstraint,
+            scrollTrailingConstraint,
+            sv.leadingAnchor.constraint(equalTo: anchors.leading),
+            sv.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ].compactMap { $0 }
+    )
+
+    // 2. Kích hoạt constraint cho contentView bên trong scrollView theo phiên bản iOS
+    if #available(iOS 11.0, *) {
+        let cl = sv.contentLayoutGuide
+        let fl = sv.frameLayoutGuide
+        NSLayoutConstraint.activate([
+            cv.topAnchor.constraint(equalTo: cl.topAnchor),
+            cv.leadingAnchor.constraint(equalTo: cl.leadingAnchor),
+            cv.trailingAnchor.constraint(equalTo: cl.trailingAnchor),
+            cv.bottomAnchor.constraint(equalTo: cl.bottomAnchor),
+            cv.widthAnchor.constraint(equalTo: fl.widthAnchor)
+        ])
+    } else {
+        NSLayoutConstraint.activate([
+            cv.topAnchor.constraint(equalTo: sv.topAnchor),
+            cv.leadingAnchor.constraint(equalTo: sv.leadingAnchor),
+            cv.trailingAnchor.constraint(equalTo: sv.trailingAnchor),
+            cv.bottomAnchor.constraint(equalTo: sv.bottomAnchor),
+            cv.widthAnchor.constraint(equalTo: sv.widthAnchor)
+        ])
     }
+}
 
 
 private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLayoutXAxisAnchor, trailing: NSLayoutXAxisAnchor) {
@@ -392,7 +411,9 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         tv.delegate = self
         tv.rowHeight = UITableView.automaticDimension
         tv.estimatedRowHeight = 80
+      if #available(iOS 11.0, *) {
         tv.contentInsetAdjustmentBehavior = .never
+    }
         // YouTube separates comments with air, not rules.
         tv.separatorStyle = .none
     }
