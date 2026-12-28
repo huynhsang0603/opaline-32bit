@@ -477,29 +477,30 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         ])
     }
 
-    func setupRelatedCollection() {
+      func setupRelatedCollection() {
         let rv = relatedCollectionView
         rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
         rv.register(
             PlaylistSectionHeaderView.self,
-            forSupplementaryViewOfKind: UICollectionView
-                .elementKindSectionHeader,
-            withReuseIdentifier:
-            PlaylistSectionHeaderView.reuseIdentifier
+            forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
+            withReuseIdentifier: PlaylistSectionHeaderView.reuseIdentifier
         )
         rv.dataSource = self
         rv.delegate = self
         rv.prefetchDataSource = self
         rv.translatesAutoresizingMaskIntoConstraints = false
         rv.isScrollEnabled = false
-        // Disable automatic inset adjustment: in portrait the outer scroll view manages
-        // all scrolling; in landscape the sidebar is already positioned below the nav bar
-        // via safeAreaLayoutGuide, so automatic adjustment would add a redundant top inset
-        // that pushes the first related video down or off-screen.
-        rv.contentInsetAdjustmentBehavior = .never
+
+        if #available(iOS 11.0, *) {
+            rv.contentInsetAdjustmentBehavior = .never
+        }
+        rv.contentInset = .zero
+        rv.scrollIndicatorInsets = .zero
+
         contentView.addSubview(rv)
         relatedSlot.height = rv.heightAnchor.constraint(equalToConstant: 0)
     }
+
 
     /// The nav bar does not always contribute its height to
     /// `view.safeAreaInsets` — true for the iOS 26 Liquid Glass bar, and
