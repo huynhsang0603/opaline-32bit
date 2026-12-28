@@ -174,7 +174,7 @@ extension WatchViewController {
         // landscape layout can still be active at a width the sidebar no longer
         // fits, and UIKit would otherwise break arbitrary cell constraints.
         sidebarWidthConstraint?.priority = UILayoutPriority(999)
-        activateScrollConstraints()
+        
         
 // Thay bằng:
 if #available(iOS 11.0, *) {
@@ -184,6 +184,7 @@ if #available(iOS 11.0, *) {
     playerTopConstraint = pc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
     sidebarTopConstraint = sc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
 }
+        activateScrollConstraints()
     }
 
     func activateScrollConstraints() {
