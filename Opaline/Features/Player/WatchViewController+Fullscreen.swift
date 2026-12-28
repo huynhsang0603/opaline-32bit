@@ -16,7 +16,9 @@ extension WatchViewController {
         detachPlayerToWindow(playerView, window: window)
         updateQueueBar()
         setNeedsStatusBarAppearanceUpdate()
+       if #available(iOS 11.0, *) {
         setNeedsUpdateOfHomeIndicatorAutoHidden()
+    }
         
    
         guard animated else {
@@ -108,7 +110,9 @@ extension WatchViewController {
         fullscreenSnapshot = nil
         isLeavingFullscreen = false
         setNeedsStatusBarAppearanceUpdate()
+      if #available(iOS 11.0, *) {
         setNeedsUpdateOfHomeIndicatorAutoHidden()
+    }
         updateLayoutForSize()
         updateQueueBar()
         adjustForFloatingNavBar()
