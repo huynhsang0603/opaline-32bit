@@ -17,6 +17,8 @@ extension WatchViewController {
         updateQueueBar()
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
+        
+   
         guard animated else {
             playerView.frame = window.bounds
             playerView.applyAutoZoomIfNeeded()
@@ -109,5 +111,8 @@ extension WatchViewController {
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         updateLayoutForSize()
         updateQueueBar()
+        adjustForFloatingNavBar()
+    view.layoutIfNeeded()
+   
     }
 }
