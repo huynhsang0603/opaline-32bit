@@ -582,4 +582,4 @@ extension VideoPlayerView {
         CATransaction.commit()
     }
 }
-}
+
