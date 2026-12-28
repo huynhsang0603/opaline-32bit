@@ -124,7 +124,7 @@ extension WatchViewController {
         channelNameLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: sel))
     }
 
-    func setupScrollAndPlayer() {
+      func setupScrollAndPlayer() {
         for item in [scrollView, playerContainer, sidebarContainer, contentView] {
             item.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -136,24 +136,22 @@ extension WatchViewController {
         // the tap survives the whole drag and opens a video on lift-off.
         scrollView.canCancelContentTouches = true
         scrollView.delegate = self
-       if #available(iOS 11.0, *) {
-    scrollView.contentInsetAdjustmentBehavior = .never
-} else {
-    automaticallyAdjustsScrollViewInsets = false
-}
+        if #available(iOS 11.0, *) {
+            scrollView.contentInsetAdjustmentBehavior = .never
+        } else {
+            automaticallyAdjustsScrollViewInsets = false
+        }
 
         [scrollView, playerContainer, sidebarContainer, queueBar]
             .forEach { view.addSubview($0) }
         scrollView.addSubview(contentView)
+
         let pc = playerContainer, sv = scrollView
-        let sc = sidebarContainer, let anchors = resolveLegacyAnchors()
-        scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
-        //playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
-        // Use safe area for leading so content respects rounded corners in iPhone landscape.
-        // In portrait there is no horizontal safe area inset so this is equivalent to
-        // view.leadingAnchor on both iPhone and iPad.
-        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: safe.leadingAnchor)
+        let sc = sidebarContainer
+        let anchors = resolveLegacyAnchors()
+
+        playerTopConstraint = pc.topAnchor.constraint(equalTo: anchors.top)
+        playerLeadingConstraint = pc.leadingAnchor.constraint(equalTo: anchors.leading)
         playerTrailingConstraint = pc.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         playerToSidebarConstraint = pc.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
         playerAspectConstraint = pc.heightAnchor.constraint(
@@ -164,28 +162,23 @@ extension WatchViewController {
         // and this view keeps its portrait layout at landscape bounds, where a
         // 16:9 player plus the scroll view below it cannot fit.
         playerAspectConstraint?.priority = UILayoutPriority(999)
+
         scrollTopToPlayerConstraint = sv.topAnchor.constraint(equalTo: pc.bottomAnchor)
-        //sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
-        // Respect right safe area so sidebar content clears the rounded corner on iPhone landscape.
-        sidebarTrailingConstraint = sc.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
+        scrollTrailingConstraint = sv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        scrollToSidebarConstraint = sv.trailingAnchor.constraint(equalTo: sc.leadingAnchor)
+
+        sidebarTopConstraint = sc.topAnchor.constraint(equalTo: anchors.top)
+        sidebarTrailingConstraint = sc.trailingAnchor.constraint(equalTo: anchors.trailing)
         sidebarBottomConstraint = sc.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         sidebarWidthConstraint = sc.widthAnchor.constraint(equalToConstant: 340)
         // Not required: mid-resize (e.g. dragged into a 320pt Slide Over) the
         // landscape layout can still be active at a width the sidebar no longer
         // fits, and UIKit would otherwise break arbitrary cell constraints.
         sidebarWidthConstraint?.priority = UILayoutPriority(999)
-        
-        
-// Thay bằng:
-if #available(iOS 11.0, *) {
-    playerTopConstraint = pc.topAnchor.constraint(equalTo: safe.topAnchor)
-    sidebarTopConstraint = sc.topAnchor.constraint(equalTo: safe.topAnchor)
-} else {
-    playerTopConstraint = pc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
-    sidebarTopConstraint = sc.topAnchor.constraint(equalTo: topLayoutGuide.bottomAnchor)
-}
+
         activateScrollConstraints()
     }
+
 
        func activateScrollConstraints() {
         let cv = contentView, sv = scrollView
