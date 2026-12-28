@@ -531,27 +531,27 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
     /// bottom and the raw safe-area top, then push the player container and
     /// the landscape sidebar down so both start below the navigation bar.
   
-private func applyTopOffset(_ offset: CGFloat) {
-    if #available(iOS 11.0, *) {
-        if abs(additionalSafeAreaInsets.top) > 0.5 {
-            additionalSafeAreaInsets.top = 0
+
+
+
+
+
+        func adjustForFloatingNavBar() {
+        guard fullscreenSnapshot == nil, !isLeavingFullscreen else { return }
+        guard let bar = navigationController?.navigationBar, !bar.isHidden else {
+            applyTopOffset(0)
+            return
+        }
+        let barBottom = bar.convert(CGPoint(x: 0, y: bar.bounds.height), to: view).y
+        if #available(iOS 11.0, *) {
+            applyTopOffset(max(0, barBottom - (view.safeAreaInsets.top - additionalSafeAreaInsets.top)))
+        } else {
+            applyTopOffset(max(0, barBottom - topLayoutGuide.length))
         }
     }
-    if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
-        playerTopConstraint?.constant = offset
-    }
-    if abs((sidebarTopConstraint?.constant ?? 0) - offset) > 0.5 {
-        sidebarTopConstraint?.constant = offset
-    }
-}
 
-
-
-
-    /// The landscape sidebar hangs off the same safe-area top as the player, so
-    /// both take the push or the first related card slides under the nav bar.
     private func applyTopOffset(_ offset: CGFloat) {
-        if abs(additionalSafeAreaInsets.top) > 0.5 {
+        if #available(iOS 11.0, *), abs(additionalSafeAreaInsets.top) > 0.5 {
             additionalSafeAreaInsets.top = 0
         }
         if abs((playerTopConstraint?.constant ?? 0) - offset) > 0.5 {
