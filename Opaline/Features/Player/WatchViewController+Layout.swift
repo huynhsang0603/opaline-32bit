@@ -477,7 +477,7 @@ private func resolveLegacyAnchors() -> (top: NSLayoutYAxisAnchor, leading: NSLay
         ])
     }
 
-      func setupRelatedCollection() {
+          func setupRelatedCollection() {
         let rv = relatedCollectionView
         rv.register(VideoCell.self, forCellWithReuseIdentifier: VideoCell.reuseId)
         rv.register(
